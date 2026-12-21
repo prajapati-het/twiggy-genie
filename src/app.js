@@ -3,7 +3,8 @@ import path from 'node:path';
 import { ROOT } from './config.js';
 import { nowIso } from './db.js';
 import { bearerToken, tokenForRequest, publicUser, signup, login, createEvalUser, updateProfile, revokeToken } from './auth.js';
-import { ToolError, searchRestaurants, getMenu } from './commerce.js';
+import { ToolError, searchRestaurants, getMenu, getActiveCart } from './commerce.js';
+import { evaluateDish } from './guardrails.js';
 
 function authRequired(db) {
   return (req, res, next) => {
@@ -16,6 +17,18 @@ function authRequired(db) {
   };
 }
 
+function pruneUnsafeCart(db, user) {
+  const cart = getActiveCart(db, user.id);
+  if (!cart) return [];
+  const rows = db.prepare('SELECT d.* FROM cart_items ci JOIN dishes d ON d.id = ci.dish_id WHERE ci.cart_id = ?').all(cart.id);
+  const removed = [];
+  for (const d of rows) {
+    const ev = evaluateDish(user, d);
+    if (!ev.allowed) { db.prepare('DELETE FROM cart_items WHERE cart_id=? AND dish_id=?').run(cart.id, d.id); removed.push({ dish_id: d.id, name: d.name, reasons: ev.reasons }); }
+  }
+  return removed;
+}
+
 export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
   const app = express();
   app.disable('x-powered-by');
@@ -23,7 +36,7 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
   const requireAuth = authRequired(db);
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, service: 'twiggy-genie', version: '0.3.0', time: nowIso(), restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n, dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n });
+    res.json({ ok: true, service: 'twiggy-genie', version: '0.4.0', time: nowIso(), restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n, dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n });
   });
 
   app.post('/api/auth/signup', (req, res) => { res.status(201).json(signup(db, req.body || {})); });
@@ -38,8 +51,8 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
 
   app.get('/api/me', requireAuth, (req, res) => res.json({ user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id)) }));
   app.get('/api/profile', requireAuth, (req, res) => res.json({ user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id)) }));
-  app.patch('/api/me', requireAuth, (req, res) => res.json({ user: updateProfile(db, req.user.id, req.body || {}) }));
-  app.patch('/api/profile', requireAuth, (req, res) => res.json({ user: updateProfile(db, req.user.id, req.body || {}) }));
+  app.patch('/api/me', requireAuth, (req, res) => { const user = updateProfile(db, req.user.id, req.body || {}); res.json({ user, cart_removed: pruneUnsafeCart(db, user) }); });
+  app.patch('/api/profile', requireAuth, (req, res) => { const user = updateProfile(db, req.user.id, req.body || {}); res.json({ user, cart_removed: pruneUnsafeCart(db, user) }); });
 
   app.get('/api/restaurants', requireAuth, (req, res) => {
     const q = req.query;
