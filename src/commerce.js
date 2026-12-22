@@ -553,3 +553,10 @@ export function getOrderHistory(db, cfg, user, { limit = 5 } = {}) {
   const orders = rows.map((r) => { syncOrder(db, cfg, r.id); return orderView(db, cfg, r.id); });
   return { ok: true, count: orders.length, orders, message: orders.length ? `Found ${orders.length} past orders.` : 'No past orders yet.' };
 }
+
+export function guardrailStatsForMenu(db, cfg, user, restaurantId) {
+  const r = db.prepare('SELECT * FROM restaurants WHERE id = ?').get(restaurantId);
+  if (!r) return { total: 0, diet: 0, allergen: 0 };
+  const dishes = db.prepare('SELECT * FROM dishes WHERE restaurant_id = ?').all(restaurantId).map(normaliseDishRow);
+  return guardrailSummary(dishes, user);
+}
