@@ -5,6 +5,7 @@ import { nowIso } from './db.js';
 import { bearerToken, tokenForRequest, publicUser, signup, login, createEvalUser, updateProfile, revokeToken } from './auth.js';
 import { ToolError, searchRestaurants, getMenu, getActiveCart, addToCart, updateCart, clearCart, viewCart, previewOrder, placeOrder, listOrders, trackOrder, cancelOrder, advanceOrder } from './commerce.js';
 import { evaluateDish } from './guardrails.js';
+import { mcpAuthMiddleware, mcpHandler } from './mcp.js';
 
 function authRequired(db) {
   return (req, res, next) => {
@@ -32,11 +33,18 @@ function pruneUnsafeCart(db, user) {
 export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
   const app = express();
   app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    res.set('Access-Control-Allow-Origin', cfg.corsOrigin);
+    res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    if (req.method === 'OPTIONS') { res.status(204).end(); return; }
+    next();
+  });
   app.use(express.json({ limit: '1mb' }));
   const requireAuth = authRequired(db);
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, service: 'twiggy-genie', version: '0.6.0', time: nowIso(), restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n, dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n });
+    res.json({ ok: true, service: 'twiggy-genie', version: '0.8.0', time: nowIso(), restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n, dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n });
   });
 
   app.post('/api/auth/signup', (req, res) => { res.status(201).json(signup(db, req.body || {})); });
@@ -105,6 +113,9 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
   app.get('/api/orders/:id', requireAuth, (req, res) => res.json(trackOrder(db, cfg, req.user, req.params.id)));
   app.post('/api/orders/:id/cancel', requireAuth, (req, res) => res.json(cancelOrder(db, cfg, req.user, { order_id: req.params.id, reason: req.body?.reason })));
   app.post('/api/orders/:id/advance', requireAuth, (req, res) => res.json(advanceOrder(db, cfg, req.user, req.params.id)));
+
+  // MCP endpoint: stateless Streamable HTTP, bearer token per user.
+  app.all('/mcp', mcpAuthMiddleware(db), mcpHandler(db, cfg));
 
   app.use((err, req, res, next) => {
     if (res.headersSent) { next(err); return; }
