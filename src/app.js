@@ -3,7 +3,7 @@ import path from 'node:path';
 import { ROOT } from './config.js';
 import { nowIso } from './db.js';
 import { bearerToken, tokenForRequest, publicUser, signup, login, createEvalUser, updateProfile, revokeToken } from './auth.js';
-import { ToolError, searchRestaurants, getMenu, getActiveCart } from './commerce.js';
+import { ToolError, searchRestaurants, getMenu, getActiveCart, addToCart, updateCart, clearCart, viewCart, previewOrder } from './commerce.js';
 import { evaluateDish } from './guardrails.js';
 
 function authRequired(db) {
@@ -36,7 +36,7 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
   const requireAuth = authRequired(db);
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, service: 'twiggy-genie', version: '0.4.0', time: nowIso(), restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n, dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n });
+    res.json({ ok: true, service: 'twiggy-genie', version: '0.5.0', time: nowIso(), restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n, dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n });
   });
 
   app.post('/api/auth/signup', (req, res) => { res.status(201).json(signup(db, req.body || {})); });
@@ -74,6 +74,14 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
       max_eta: req.query.max_eta !== undefined ? Number(req.query.max_eta) : undefined,
     }));
   });
+
+  app.get('/api/cart', requireAuth, (req, res) => res.json(viewCart(db, cfg, req.user)));
+  app.post('/api/cart/items', requireAuth, (req, res) => res.status(201).json(addToCart(db, cfg, req.user, req.body || {})));
+  app.patch('/api/cart/items/:dishId', requireAuth, (req, res) => res.json(updateCart(db, cfg, req.user, { dish_id: req.params.dishId, quantity: req.body?.quantity })));
+  app.delete('/api/cart/items/:dishId', requireAuth, (req, res) => res.json(updateCart(db, cfg, req.user, { dish_id: req.params.dishId, quantity: 0 })));
+  app.delete('/api/cart', requireAuth, (req, res) => res.json(clearCart(db, cfg, req.user)));
+  app.post('/api/cart/clear', requireAuth, (req, res) => res.json(clearCart(db, cfg, req.user)));
+  app.post('/api/cart/preview', requireAuth, (req, res) => res.json(previewOrder(db, cfg, req.user)));
 
   app.use((err, req, res, next) => {
     if (res.headersSent) { next(err); return; }
