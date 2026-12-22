@@ -3,7 +3,7 @@ import path from 'node:path';
 import { ROOT } from './config.js';
 import { nowIso } from './db.js';
 import { bearerToken, tokenForRequest, publicUser, signup, login, createEvalUser, updateProfile, revokeToken } from './auth.js';
-import { ToolError, searchRestaurants, getMenu, getActiveCart, addToCart, updateCart, clearCart, viewCart, previewOrder } from './commerce.js';
+import { ToolError, searchRestaurants, getMenu, getActiveCart, addToCart, updateCart, clearCart, viewCart, previewOrder, placeOrder, listOrders, trackOrder, cancelOrder, advanceOrder } from './commerce.js';
 import { evaluateDish } from './guardrails.js';
 
 function authRequired(db) {
@@ -36,7 +36,7 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
   const requireAuth = authRequired(db);
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, service: 'twiggy-genie', version: '0.5.0', time: nowIso(), restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n, dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n });
+    res.json({ ok: true, service: 'twiggy-genie', version: '0.6.0', time: nowIso(), restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n, dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n });
   });
 
   app.post('/api/auth/signup', (req, res) => { res.status(201).json(signup(db, req.body || {})); });
@@ -82,6 +82,29 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
   app.delete('/api/cart', requireAuth, (req, res) => res.json(clearCart(db, cfg, req.user)));
   app.post('/api/cart/clear', requireAuth, (req, res) => res.json(clearCart(db, cfg, req.user)));
   app.post('/api/cart/preview', requireAuth, (req, res) => res.json(previewOrder(db, cfg, req.user)));
+
+  app.post('/api/orders', requireAuth, (req, res) => res.status(201).json(placeOrder(db, cfg, req.user, req.body || {})));
+  app.get('/api/orders', requireAuth, (req, res) => res.json({ ok: true, orders: listOrders(db, cfg, req.user, Number(req.query.limit) || 20) }));
+  app.get('/api/orders/:id/stream', requireAuth, (req, res) => {
+    const order = db.prepare('SELECT * FROM orders WHERE id = ? AND user_id = ?').get(String(req.params.id).toUpperCase(), req.user.id);
+    if (!order) throw new ToolError('ORDER_NOT_FOUND', 'Order not found.', { status: 404 });
+    res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    res.flushHeaders();
+    const send = () => {
+      try {
+        const latest = trackOrder(db, cfg, req.user, order.id).order;
+        res.write(`event: order\ndata: ${JSON.stringify({ order: latest })}\n\n`);
+        if (['DELIVERED', 'CANCELLED'].includes(latest.status)) { clearInterval(timer); res.end(); }
+      } catch (e) { res.write(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`); clearInterval(timer); res.end(); }
+    };
+    const timer = setInterval(send, 1000);
+    const maxTimer = setTimeout(() => { clearInterval(timer); res.end(); }, 180000);
+    req.on('close', () => { clearInterval(timer); clearTimeout(maxTimer); });
+    send();
+  });
+  app.get('/api/orders/:id', requireAuth, (req, res) => res.json(trackOrder(db, cfg, req.user, req.params.id)));
+  app.post('/api/orders/:id/cancel', requireAuth, (req, res) => res.json(cancelOrder(db, cfg, req.user, { order_id: req.params.id, reason: req.body?.reason })));
+  app.post('/api/orders/:id/advance', requireAuth, (req, res) => res.json(advanceOrder(db, cfg, req.user, req.params.id)));
 
   app.use((err, req, res, next) => {
     if (res.headersSent) { next(err); return; }

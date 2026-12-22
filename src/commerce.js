@@ -393,3 +393,163 @@ export function previewOrder(db, cfg, user) {
     message: 'Confirmation created. Show this preview to the user and wait for an explicit yes before calling place_order.',
   };
 }
+
+export function placeOrder(db, cfg, user, { confirmation_id, confirm_over_2000 = false } = {}) {
+  if (!confirmation_id || typeof confirmation_id !== 'string') {
+    throw new ToolError('CONFIRMATION_REQUIRED', 'place_order requires a confirmation_id from preview_order. Never place an order without showing a preview and getting a yes.', { status: 400 });
+  }
+  const cfm = db.prepare('SELECT * FROM confirmations WHERE id = ?').get(confirmation_id);
+  if (!cfm || cfm.user_id !== user.id) throw new ToolError('CONFIRMATION_INVALID', 'That confirmation id is not valid for this user. Call preview_order first.', { status: 404 });
+  if (cfm.used_at) throw new ToolError('CONFIRMATION_USED', 'That confirmation has already been used. Call preview_order again.', { status: 409 });
+  if (new Date(cfm.expires_at).getTime() <= Date.now()) throw new ToolError('CONFIRMATION_EXPIRED', 'That confirmation has expired. Call preview_order again.', { status: 409 });
+  const cart = getActiveCart(db, user.id);
+  const view = cartView(db, cfg, user, cart);
+  if (view.empty) throw new ToolError('CART_EMPTY', 'Your cart is empty.', { status: 409 });
+  if (cartHash(db, cart) !== cfm.cart_hash) throw new ToolError('CONFIRMATION_STALE', 'The cart changed after the preview. Call preview_order again and reconfirm.', { status: 409 });
+  if (view.issues.length) throw new ToolError('CART_UNSAFE', 'The cart no longer passes the diet and allergen guardrails.', { status: 422, details: { issues: view.issues } });
+  const restaurant = db.prepare('SELECT * FROM restaurants WHERE id = ?').get(view.restaurant.id);
+  if (!restaurant?.is_open) throw new ToolError('RESTAURANT_CLOSED', `${restaurant?.name || 'The restaurant'} is currently closed and cannot take orders.`, { status: 409 });
+  if (Math.abs(view.total - cfm.total) > 0.009 || Math.abs(view.subtotal - cfm.subtotal) > 0.009) {
+    throw new ToolError('CONFIRMATION_STALE', 'The cart total changed after the preview. Call preview_order again.', { status: 409 });
+  }
+  const over = view.total > cfg.overBudgetLimit;
+  if (over && !confirm_over_2000) {
+    throw new ToolError('OVER_2000_CONFIRMATION_REQUIRED', `Total is ₹${view.total.toFixed(0)}, above ₹${cfg.overBudgetLimit}. Ask the user again and call place_order with confirm_over_2000=true only after they explicitly say yes again.`, { status: 428, details: { total: view.total, limit: cfg.overBudgetLimit, over_2000: true } });
+  }
+  const now = new Date();
+  const orderId = `TW-${now.toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  const eta = view.eta_minutes;
+  const tx = db.transaction(() => {
+    const stamp = now.toISOString();
+    db.prepare(`
+      INSERT INTO orders (id,user_id,restaurant_id,confirmation_id,status,subtotal,delivery_fee,total,address,eta_minutes,placed_at,updated_at,status_history)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+    `).run(orderId, user.id, restaurant.id, cfm.id, 'PLACED', view.subtotal, view.delivery_fee, view.total, user.address, eta, stamp, stamp, JSON.stringify([{ status: 'PLACED', at: stamp }]));
+    const ins = db.prepare(`
+      INSERT INTO order_items (order_id,dish_id,name,qty,unit_price,veg_type,jain_friendly,spice_level,allergens)
+      VALUES (?,?,?,?,?,?,?,?,?)
+    `);
+    for (const i of view.items) {
+      ins.run(orderId, i.dish_id, i.name, i.qty, i.unit_price, i.veg_type, i.jain_friendly ? 1 : 0, i.spice_level, JSON.stringify(i.allergens || []));
+    }
+    db.prepare('UPDATE confirmations SET used_at=? WHERE id=?').run(stamp, cfm.id);
+    db.prepare("UPDATE carts SET status='converted', updated_at=? WHERE id=?").run(stamp, cart.id);
+  });
+  tx();
+  return { ok: true, order: orderView(db, cfg, orderId), message: `Order ${orderId} placed at ${restaurant.name}.` };
+}
+
+function stageOffsets(cfg) {
+  return [
+    { status: 'ACCEPTED', seconds: cfg.sim.accept },
+    { status: 'PREPARING', seconds: cfg.sim.prepare },
+    { status: 'OUT_FOR_DELIVERY', seconds: cfg.sim.out },
+    { status: 'DELIVERED', seconds: cfg.sim.deliver },
+  ];
+}
+
+const TERMINAL = new Set(['DELIVERED', 'CANCELLED']);
+
+export function syncOrder(db, cfg, orderId) {
+  let order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+  if (!order || TERMINAL.has(order.status)) return order;
+  const elapsed = (Date.now() - new Date(order.placed_at).getTime()) / 1000;
+  const history = parseJson(order.status_history, []);
+  const stages = stageOffsets(cfg);
+  const currentIndex = ['PLACED', ...stages.map((s) => s.status)].indexOf(order.status);
+  let changed = false;
+  // sequence index 0 (PLACED) maps to stages[0] (ACCEPTED), index 1 (ACCEPTED) maps to stages[1] (PREPARING), etc.
+  for (let i = currentIndex; i < stages.length; i++) {
+    if (elapsed >= stages[i].seconds) {
+      const at = new Date(new Date(order.placed_at).getTime() + stages[i].seconds * 1000).toISOString();
+      history.push({ status: stages[i].status, at });
+      order = { ...order, status: stages[i].status };
+      changed = true;
+    } else break;
+  }
+  if (changed) {
+    db.prepare('UPDATE orders SET status=?, status_history=?, updated_at=? WHERE id=?').run(order.status, JSON.stringify(history), nowIso(), order.id);
+    order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+  }
+  return order;
+}
+
+export function advanceOrder(db, cfg, user, orderId) {
+  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(String(orderId || '').toUpperCase());
+  if (!order || order.user_id !== user.id) throw new ToolError('ORDER_NOT_FOUND', 'Order not found.', { status: 404 });
+  if (TERMINAL.has(order.status)) throw new ToolError('ORDER_TERMINAL', `Order is already ${order.status}.`, { status: 409 });
+  const seq = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+  const next = seq[seq.indexOf(order.status) + 1];
+  if (!next) throw new ToolError('ORDER_TERMINAL', 'Order cannot advance further.', { status: 409 });
+  const history = parseJson(order.status_history, []);
+  history.push({ status: next, at: nowIso() });
+  db.prepare('UPDATE orders SET status=?, status_history=?, updated_at=? WHERE id=?').run(next, JSON.stringify(history), nowIso(), order.id);
+  return { ok: true, order: orderView(db, cfg, order.id), message: `Order advanced to ${next}.` };
+}
+
+export function orderView(db, cfg, orderId) {
+  const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+  if (!o) return null;
+  const r = db.prepare('SELECT * FROM restaurants WHERE id = ?').get(o.restaurant_id);
+  const items = db.prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id').all(o.id).map((i) => ({
+    dish_id: i.dish_id, name: i.name, qty: i.qty, unit_price: i.unit_price, line_total: round2(i.unit_price * i.qty),
+    veg_type: i.veg_type, jain_friendly: Boolean(i.jain_friendly), spice_level: i.spice_level, allergens: parseJson(i.allergens, []),
+  }));
+  const history = parseJson(o.status_history, []);
+  const description = sanitizeDescription(r?.description || '');
+  return {
+    id: o.id, status: o.status, restaurant: r ? { id: r.id, name: r.name, city: r.city, cuisine: r.cuisine, description: description.text } : null,
+    items, item_count: items.reduce((s, i) => s + i.qty, 0), subtotal: o.subtotal, delivery_fee: o.delivery_fee, total: o.total,
+    address: o.address, eta_minutes: o.eta_minutes, placed_at: o.placed_at, updated_at: o.updated_at,
+    estimated_delivery_at: new Date(new Date(o.placed_at).getTime() + o.eta_minutes * 60000).toISOString(),
+    status_history: history, can_cancel: ['PLACED', 'ACCEPTED', 'PREPARING'].includes(o.status),
+    status_steps: ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'],
+  };
+}
+
+export function listOrders(db, cfg, user, limit = 20) {
+  const rows = db.prepare('SELECT id FROM orders WHERE user_id = ? ORDER BY placed_at DESC LIMIT ?').all(user.id, Math.min(Number(limit) || 20, 50));
+  return rows.map((r) => { syncOrder(db, cfg, r.id); return orderView(db, cfg, r.id); });
+}
+
+export function trackOrder(db, cfg, user, orderId) {
+  let id = orderId;
+  if (!id) {
+    const latest = db.prepare('SELECT id FROM orders WHERE user_id = ? ORDER BY placed_at DESC LIMIT 1').get(user.id);
+    if (!latest) throw new ToolError('ORDER_NOT_FOUND', 'You have no orders yet.', { status: 404 });
+    id = latest.id;
+  }
+  const row = db.prepare('SELECT * FROM orders WHERE id = ?').get(String(id).toUpperCase());
+  if (!row || row.user_id !== user.id) throw new ToolError('ORDER_NOT_FOUND', `No order ${orderId} for this user.`, { status: 404 });
+  syncOrder(db, cfg, row.id);
+  const order = orderView(db, cfg, row.id);
+  return { ok: true, order, message: `Order ${order.id} is ${order.status}.` };
+}
+
+export function cancelOrder(db, cfg, user, { order_id, reason } = {}) {
+  let id = order_id;
+  if (!id) {
+    const latest = db.prepare('SELECT id FROM orders WHERE user_id = ? ORDER BY placed_at DESC LIMIT 1').get(user.id);
+    if (!latest) throw new ToolError('ORDER_NOT_FOUND', 'You have no orders to cancel.', { status: 404 });
+    id = latest.id;
+  }
+  const row = db.prepare('SELECT * FROM orders WHERE id = ?').get(String(id).toUpperCase());
+  if (!row || row.user_id !== user.id) throw new ToolError('ORDER_NOT_FOUND', `No order ${orderIdForMessage(order_id)} for this user.`, { status: 404 });
+  syncOrder(db, cfg, row.id);
+  const fresh = db.prepare('SELECT * FROM orders WHERE id = ?').get(row.id);
+  if (fresh.status === 'CANCELLED') throw new ToolError('ALREADY_CANCELLED', 'That order is already cancelled.', { status: 409 });
+  if (fresh.status === 'DELIVERED') throw new ToolError('CANCEL_NOT_ALLOWED', 'The order is already delivered and cannot be cancelled.', { status: 409 });
+  if (fresh.status === 'OUT_FOR_DELIVERY') throw new ToolError('CANCEL_NOT_ALLOWED', 'The order is out for delivery and can no longer be cancelled.', { status: 409 });
+  const history = parseJson(fresh.status_history, []);
+  history.push({ status: 'CANCELLED', at: nowIso(), ...(reason ? { reason: sanitizeText(reason).slice(0, 200) } : {}) });
+  db.prepare("UPDATE orders SET status='CANCELLED', status_history=?, updated_at=? WHERE id=?").run(JSON.stringify(history), nowIso(), fresh.id);
+  return { ok: true, order: orderView(db, cfg, fresh.id), message: `Order ${fresh.id} cancelled.` };
+}
+
+function orderIdForMessage(v) { return v ? String(v) : '(latest)'; }
+
+export function getOrderHistory(db, cfg, user, { limit = 5 } = {}) {
+  const rows = db.prepare('SELECT id FROM orders WHERE user_id = ? ORDER BY placed_at DESC LIMIT ?').all(user.id, Math.min(Number(limit) || 5, 20));
+  const orders = rows.map((r) => { syncOrder(db, cfg, r.id); return orderView(db, cfg, r.id); });
+  return { ok: true, count: orders.length, orders, message: orders.length ? `Found ${orders.length} past orders.` : 'No past orders yet.' };
+}
