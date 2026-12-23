@@ -25,6 +25,14 @@ export function loadConfig(overrides = {}) {
       out: num(env.SIM_OUT_SECONDS, 35),
       deliver: num(env.SIM_DELIVER_SECONDS, 55),
     },
+    agent: {
+      mode: env.AGENT_MODE || 'auto',
+      llmBaseUrl: env.LLM_BASE_URL || '',
+      llmModel: env.LLM_MODEL || '',
+      llmApiKey: env.LLM_API_KEY || '',
+      llmTimeoutMs: num(env.LLM_TIMEOUT_MS, 45000),
+      llmMaxSteps: num(env.LLM_MAX_STEPS, 8),
+    },
     overBudgetLimit: 2000,
     deliveryFee: 25,
     freeDeliveryAbove: 499,
@@ -33,6 +41,7 @@ export function loadConfig(overrides = {}) {
     ...overrides,
   };
   if (overrides.sim) cfg.sim = { ...cfg.sim, ...overrides.sim };
+  if (overrides.agent) cfg.agent = { ...cfg.agent, ...overrides.agent };
   return cfg;
 }
 
