@@ -6,6 +6,7 @@ import { bearerToken, tokenForRequest, publicUser, signup, login, createEvalUser
 import { ToolError, searchRestaurants, getMenu, getActiveCart, addToCart, updateCart, clearCart, viewCart, previewOrder, placeOrder, listOrders, trackOrder, cancelOrder, advanceOrder } from './commerce.js';
 import { evaluateDish } from './guardrails.js';
 import { mcpAuthMiddleware, mcpHandler } from './mcp.js';
+import { runAgent, listConversations, conversationMessages } from './agent/index.js';
 
 function authRequired(db) {
   return (req, res, next) => {
@@ -44,7 +45,7 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
   const requireAuth = authRequired(db);
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, service: 'twiggy-genie', version: '0.8.0', time: nowIso(), restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n, dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n });
+    res.json({ ok: true, service: 'twiggy-genie', version: '0.10.0', time: nowIso(), restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n, dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n });
   });
 
   app.post('/api/auth/signup', (req, res) => { res.status(201).json(signup(db, req.body || {})); });
@@ -114,8 +115,33 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
   app.post('/api/orders/:id/cancel', requireAuth, (req, res) => res.json(cancelOrder(db, cfg, req.user, { order_id: req.params.id, reason: req.body?.reason })));
   app.post('/api/orders/:id/advance', requireAuth, (req, res) => res.json(advanceOrder(db, cfg, req.user, req.params.id)));
 
+  // ---------------- Genie chat ----------------
+  app.post('/api/chat', requireAuth, async (req, res) => {
+    const { message, conversation_id, hour } = req.body || {};
+    if (!message || !String(message).trim()) throw new ToolError('VALIDATION', 'message is required');
+    res.set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    res.flushHeaders();
+    const emit = (event, data) => { if (res.writableEnded) return; res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+    try {
+      await runAgent({ db, cfg, user: req.user, conversationId: conversation_id, message: String(message), hour: Number.isFinite(Number(hour)) ? Number(hour) : undefined, emit });
+      if (!res.writableEnded) res.end();
+    } catch (e) {
+      console.error('[chat] failed:', e);
+      emit('error', { message: e instanceof ToolError ? e.message : 'Genie hit an unexpected error. Please try again.' });
+      emit('done', { conversation_id: conversation_id || null, tool_calls: 0, mode: 'error' });
+      if (!res.writableEnded) res.end();
+    }
+  });
+  app.get('/api/conversations', requireAuth, (req, res) => res.json({ ok: true, conversations: listConversations(db, req.user.id) }));
+  app.get('/api/conversations/:id', requireAuth, (req, res) => {
+    const data = conversationMessages(db, req.user.id, req.params.id);
+    if (!data) throw new ToolError('CONVERSATION_NOT_FOUND', 'Conversation not found.', { status: 404 });
+    res.json({ ok: true, ...data });
+  });
+
   // MCP endpoint: stateless Streamable HTTP, bearer token per user.
   app.all('/mcp', mcpAuthMiddleware(db), mcpHandler(db, cfg));
+
 
   app.use((err, req, res, next) => {
     if (res.headersSent) { next(err); return; }
