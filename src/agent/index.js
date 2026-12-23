@@ -3,6 +3,7 @@ import { nowIso, parseJson } from '../db.js';
 import { runTool, summariseToolResult, toolErrorBody } from '../tools.js';
 import { cartView, getActiveCart } from '../commerce.js';
 import { emptyState, runPlanner } from './planner.js';
+import { runLlmAgent } from './llm.js';
 
 export function createConversation(db, userId, title = 'New chat') {
   const id = `conv_${crypto.randomBytes(9).toString('hex')}`;
@@ -56,6 +57,10 @@ function safeArgs(args) {
   return out;
 }
 
+export function llmConfigured(cfg) {
+  return cfg.agent.mode !== 'planner' && Boolean(cfg.agent.llmApiKey && cfg.agent.llmModel && cfg.agent.llmBaseUrl);
+}
+
 export async function runAgent({ db, cfg, user, conversationId, message, hour, emit = () => {} }) {
   let conv = getOrCreateConversation(db, user.id, conversationId);
   const state = { ...emptyState(), ...parseJson(conv.state, {}) };
@@ -64,7 +69,7 @@ export async function runAgent({ db, cfg, user, conversationId, message, hour, e
     db.prepare('UPDATE conversations SET title=?, updated_at=? WHERE id=?').run(title, nowIso(), conv.id);
     conv = { ...conv, title };
   }
-  emit('meta', { conversation_id: conv.id, conversation_title: conv.title, mode: 'planner' });
+  emit('meta', { conversation_id: conv.id, conversation_title: conv.title, mode: llmConfigured(cfg) ? 'llm' : 'planner' });
   saveMessage(db, conv.id, 'user', String(message || ''), []);
 
   const toolEvents = [];
@@ -113,8 +118,27 @@ export async function runAgent({ db, cfg, user, conversationId, message, hour, e
   };
   const ctx = { db, cfg, user, state, message: String(message || ''), hour, tool, emit, conversationId: conv.id, blockedTool };
 
-  const res = await runPlanner(ctx);
-  reply = res.reply;
+  if (llmConfigured(cfg)) {
+    mode = 'llm';
+    try {
+      const result = await runLlmAgent(ctx);
+      reply = result.reply;
+      usage = result.usage || null;
+    } catch (e) {
+      console.error('[agent] LLM failed:', e.stack || e.message);
+      emit('notice', { message: 'The configured LLM provider failed; using the built-in planner instead.' });
+      if (toolCalls === 0) {
+        mode = 'planner';
+        const res = await runPlanner(ctx);
+        reply = res.reply;
+      } else {
+        reply = `I hit an error with the AI provider after starting your request: ${e.message}. Please check the order/cart before trying again.`;
+      }
+    }
+  } else {
+    const res = await runPlanner(ctx);
+    reply = res.reply;
+  }
 
   db.prepare('UPDATE conversations SET state=?, updated_at=? WHERE id=?').run(JSON.stringify(state), nowIso(), conv.id);
   saveMessage(db, conv.id, 'assistant', reply, toolEvents);
