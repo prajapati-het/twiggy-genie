@@ -45,7 +45,7 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
   const requireAuth = authRequired(db);
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, service: 'twiggy-genie', version: '0.11.0', time: nowIso(), restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n, dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n, agent_mode: llmConfigured(cfg) ? 'llm' : 'planner', mcp_endpoint: '/mcp' });
+    res.json({ ok: true, service: 'twiggy-genie', version: '0.12.0', time: nowIso(), restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n, dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n, agent_mode: llmConfigured(cfg) ? 'llm' : 'planner', mcp_endpoint: '/mcp' });
   });
 
   app.post('/api/auth/signup', (req, res) => { res.status(201).json(signup(db, req.body || {})); });
@@ -142,6 +142,14 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
   // MCP endpoint: stateless Streamable HTTP, bearer token per user.
   app.all('/mcp', mcpAuthMiddleware(db), mcpHandler(db, cfg));
 
+
+  // ---------------- Static Genie UI ----------------
+  app.use(express.static(staticDir, { extensions: ['html'] }));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/') || req.path === '/mcp') { next(); return; }
+    res.sendFile(path.join(staticDir, 'index.html'));
+  });
+  app.use('/api', (req, res) => { res.status(404).json({ error: { code: 'NOT_FOUND', message: `No API route ${req.method} ${req.path}` } }); });
 
   app.use((err, req, res, next) => {
     if (res.headersSent) { next(err); return; }
