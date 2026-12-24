@@ -45,7 +45,7 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
   const requireAuth = authRequired(db);
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, service: 'twiggy-genie', version: '0.12.0', time: nowIso(), restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n, dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n, agent_mode: llmConfigured(cfg) ? 'llm' : 'planner', mcp_endpoint: '/mcp' });
+    res.json({ ok: true, service: 'twiggy-genie', version: '1.0.0', time: nowIso(), restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n, dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n, agent_mode: llmConfigured(cfg) ? 'llm' : 'planner', mcp_endpoint: '/mcp' });
   });
 
   app.post('/api/auth/signup', (req, res) => { res.status(201).json(signup(db, req.body || {})); });
