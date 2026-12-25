@@ -1,6 +1,6 @@
 # Render Blueprint. Deploy with: connect this repo in Render -> New -> Blueprint.
-# SQLite lives on the container's ephemeral disk, so data resets on redeploy.
-# For durable production data, point DATABASE_PATH at a mounted disk or port src/db.js to Postgres.
+# For durable data on Render, set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN (recommended).
+# Without them the app falls back to a local SQLite file on the container's ephemeral disk.
 services:
   - type: web
     name: twiggy-genie
@@ -10,6 +10,10 @@ services:
     envVars:
       - key: PORT
         value: 8080
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
       - key: DATABASE_PATH
         value: /app/data/twiggy.db
       - key: AGENT_MODE
