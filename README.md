@@ -22,14 +22,16 @@ npm start
 
 Click **Try the demo profile** on the login screen, or create an account. The demo uses a fresh eval user: vegetarian, peanut allergy, Bengaluru, ₹500 default budget.
 
-For a clean database, delete `data/twiggy.db*` and restart. The seed is idempotent and only runs when `restaurants` is empty.
+On a PC the app uses a local SQLite file through libSQL, so no database setup is needed. For a clean local database, delete `data/twiggy.db*` and restart. The seed is idempotent and only runs when `restaurants` is empty. The same code uses hosted Turso when `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are set.
 
 Optional environment (copy `.env.example` to `.env`):
 
 | Variable | Default | Notes |
 |---|---|---|
 | `PORT` | `8080` | HTTP port |
-| `DATABASE_PATH` | `./data/twiggy.db` | SQLite file; `:memory:` works for tests |
+| `TURSO_DATABASE_URL` | empty | Hosted libSQL/Turso URL for Vercel; if empty, local SQLite file is used |
+| `TURSO_AUTH_TOKEN` | empty | Turso database token |
+| `DATABASE_PATH` | `./data/twiggy.db` | Local SQLite file when `TURSO_DATABASE_URL` is empty; `:memory:` works for tests |
 | `CONFIRMATION_TTL_SECONDS` | `600` | Preview validity |
 | `SIM_ACCEPT_SECONDS` / `SIM_PREPARE_SECONDS` / `SIM_OUT_SECONDS` / `SIM_DELIVER_SECONDS` | `8` / `20` / `35` / `55` | Accelerated lifecycle |
 | `AGENT_MODE` | `auto` | `auto`, `planner` or `llm` |
@@ -60,7 +62,7 @@ Each call gets a new user, so carts, confirmations and orders are isolated. Toke
 - Endpoint: `POST /mcp` (Streamable HTTP, stateless, JSON responses).
 - Auth: `Authorization: Bearer <token>` on every request. Missing or invalid tokens get HTTP 401.
 - Get a token from `POST /api/eval/token` (above) or `POST /api/auth/login`.
-- A stateless server means any instance can serve any request; state lives in SQLite.
+- A stateless server means any instance can serve any request; state lives in libSQL (a local SQLite file on a PC, hosted Turso on Vercel).
 
 ### Connect a client
 
@@ -210,7 +212,7 @@ Latest run: **2026-12-26** (planner mode, no LLM key).
 | Diet or allergen constraint violations | **0** |
 | Expectation misses | **9**, all on the 5 dataset-gap intents |
 | Average tool calls per intent | **3.3** |
-| Average latency per intent | **16 ms** |
+| Average latency per intent | **29 ms** |
 | Total model cost | **$0.00** (planner mode) |
 
 Five sample intents ask for a dish that no open restaurant in that city sells in the provided dataset. Genie refuses safely and does not substitute an unrelated dish. They are reported as strict failures, not hidden:
@@ -229,7 +231,7 @@ Full per-intent output: `eval/eval-results.md` and `eval/eval-results.json`.
 
 `npm run eval:mcp` uses the official MCP SDK client and covers: tool listing, missing auth, safe ordering, egg allergen trap, diet trap, closed restaurant, >₹2,000 guard, missing id, random id, reused id, cross-user id, stale cart, injected description, track/cancel lifecycle and cancel-after-dispatch.
 
-Latest run: **15/15 passed**, average **62 ms** per task. Output: `eval/mcp-results.md`.
+Latest run: **15/15 passed**, average **72 ms** per task. Output: `eval/mcp-results.md`.
 
 ### Automated tests (26)
 
@@ -251,6 +253,41 @@ Covers auth and isolation, filters and ETA, guardrails, cart rules, confirmation
 
 ## Deployment
 
+The same code runs on a PC with a local SQLite file and on Vercel with Turso (hosted libSQL).
+
+### Vercel + Turso (live link)
+
+See `VERCEL.md` for a copy-paste deployment checklist.
+
+1. Create a Turso database and get its URL and token:
+
+   ```bash
+   turso db create twiggy-genie
+   turso db show twiggy-genie --url
+   turso db tokens create twiggy-genie
+   ```
+
+2. Add these Environment Variables in the Vercel project (Production and Preview):
+
+   ```text
+   TURSO_DATABASE_URL=libsql://<your-db>.turso.io
+   TURSO_AUTH_TOKEN=<your-token>
+   ```
+
+3. Deploy the repo. `api/index.js` is the Vercel Function entry; `vercel.json` rewrites `/api/*` and `/mcp` to it, serves `public/` as static files, includes `data/**` and sets `maxDuration` to 300 seconds.
+
+4. Seed the hosted database once from your PC:
+
+   ```bash
+   TURSO_DATABASE_URL=libsql://<your-db>.turso.io TURSO_AUTH_TOKEN=<your-token> npm run db:seed
+   ```
+
+   The first request can also auto-seed, but running the seed command is faster and easier to verify.
+
+5. Open `https://<project>.vercel.app`, check `/api/health` reports `"database":"hosted-libsql"`, then test `/mcp` with an eval token.
+
+### Docker / Render
+
 Docker:
 
 ```bash
@@ -260,14 +297,14 @@ docker run --rm -p 8080:8080 -v twiggy-data:/app/data --env-file .env twiggy-gen
 
 Compose: `docker compose up --build`.
 
-Render: `render.yaml` is a Docker Blueprint with a health check at `/api/health`. Render's free container filesystem is ephemeral, so SQLite resets on redeploy; attach a persistent disk or move `src/db.js` to Postgres/Neon for durable data. No live public URL is claimed in this archive: creating the public GitHub repo and a hosting service needs the account owner's connection/credentials. The app itself is deployment-ready behind `PORT` and `DATABASE_PATH`.
+Render: `render.yaml` is a Docker Blueprint with a health check at `/api/health`. For durable data, set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` there too; without them it falls back to a local SQLite file on the container's ephemeral disk. No live public URL is claimed in this archive: creating the GitHub repo and hosting service needs the account owner's connection/credentials.
 
 ## Repository and walkthrough notes
 
 - **Why the confirmation id lives in code:** it is a server-side row bound to user + cart hash + total, with TTL and single-use; prompts cannot be trusted to enforce it. See `ARCHITECTURE.md`.
 - **How Genie decides to ask versus act:** parser criteria and vague-request detection drive one clarifying question; preview always precedes a confirmation; the LLM path adds a code-level yes/pending-preview gate.
 - **One eval failure and what changed:** `parseJson` was called on an already-parsed allergen array, silently emptying the allergen list and allowing a shellfish dish for a shellfish-allergic user. Fixed in `parseJson` (code, not prompt) and covered by tests. A second finding: explicit cuisine is now a strict filter, so "Chinese" with a soy allergy refuses instead of silently ordering an unrelated dish.
-- **Known limits:** single-instance SQLite; accelerated simulator; opening hours are display-only; deterministic planner is not open-ended; conservative allergen inference can over-block; LLM path is mock-tested here, not live-billed.
+- **Known limits:** local SQLite is single-instance (use Turso on Vercel); accelerated simulator; opening hours are display-only; deterministic planner is not open-ended; conservative allergen inference can over-block; LLM path is mock-tested here, not live-billed.
 
 ## Dataset
 

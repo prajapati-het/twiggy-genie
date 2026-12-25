@@ -21,7 +21,7 @@ Twiggy Genie is three things in one Node.js service:
                          │                        guardrails.js (code)  │
                          │                                    │          │
                          │                                    ▼          │
-                         │                    SQLite (better-sqlite3)     │
+                         │                    libSQL (local SQLite / Turso)     │
                          └──────────────────────────────────────────────┘
 ```
 
@@ -32,7 +32,7 @@ The important line is `guardrails.js` and `commerce.js`: MCP, REST and Genie all
 | File | Responsibility |
 |---|---|
 | `src/config.js` | Env config, city centres, pricing/ETA constants |
-| `src/db.js` | SQLite schema, dataset seed, JSON helper |
+| `src/db.js` | libSQL schema, dataset seed, async DB wrapper (local file or Turso) |
 | `src/auth.js` | Signup/login, opaque bearer tokens (SHA-256 stored), eval users, profile updates |
 | `src/guardrails.js` | Allergen normalisation + dish-name inference, diet gate, description sanitiser, yes/no detection |
 | `src/commerce.js` | Search, menus, cart, preview/place, order simulator, tracking, cancellation |
@@ -42,6 +42,8 @@ The important line is `guardrails.js` and `commerce.js`: MCP, REST and Genie all
 | `src/agent/llm.js` | Optional OpenAI-compatible tool-calling loop with a code-level order gate |
 | `src/agent/index.js` | Conversation persistence, SSE events, shared tool wrapper |
 | `src/app.js` | REST routes, SSE chat, order stream, static SPA, error shape |
+| `api/index.js`, `vercel.json` | Vercel Function entry and rewrites for `/api/*`, `/mcp`, static `public/` |
+| `scripts/seed.mjs` | Seed local SQLite or Turso from the dataset |
 | `public/` | Genie web app: auth, chat, tool trace, cart, orders, profile, voice |
 | `scripts/eval.mjs` | Runs the 40 sample intents end to end and checks each `expect` block |
 | `scripts/eval-mcp.mjs` | 15 MCP-level trap/lifecycle checks |
@@ -49,7 +51,7 @@ The important line is `guardrails.js` and `commerce.js`: MCP, REST and Genie all
 
 ## Data model
 
-SQLite is intentional: one file, zero external services, fast local tests. The schema is in `src/db.js`.
+libSQL is intentional: the same code opens a local SQLite file on a PC (`file:./data/twiggy.db`) or a hosted Turso database on Vercel (`libsql://…` + token). The async wrapper and schema are in `src/db.js`; no native SQLite build is required.
 
 | Table | What it holds |
 |---|---|
@@ -110,7 +112,7 @@ The confirmation id is not a prompt convention. It is a row in `confirmations` c
 - single use via `used_at`
 - a newer preview marks older unused previews for that user as used
 
-`place_order` checks, in order: id present → exists for this user → unused → unexpired → active cart non-empty → cart hash matches → guardrails still pass → restaurant open → totals still match → above-₹2,000 flag. Only then does a SQLite transaction create the order, snapshot items, mark the confirmation used and convert the cart.
+`place_order` checks, in order: id present → exists for this user → unused → unexpired → active cart non-empty → cart hash matches → guardrails still pass → restaurant open → totals still match → above-₹2,000 flag. Only then does a libSQL transaction create the order, snapshot items, mark the confirmation used and convert the cart.
 
 This means a buggy or jailbroken model cannot "decide" to skip confirmation: it has no valid id until `preview_order` runs, and the id stops working if the cart changes or the user already used it. The LLM path adds one more code gate: `place_order` is blocked unless the id matches the pending preview **and** the current user message is an explicit yes; a first yes on a >₹2,000 total only upgrades the pending state and requires a second yes.
 
@@ -164,7 +166,7 @@ Live tracking: `GET /api/orders/:id/stream` is an SSE stream (bearer auth) that 
 
 ## MCP server details
 
-- Transport: `StreamableHTTPServerTransport` in **stateless** mode (`sessionIdGenerator: undefined`, `enableJsonResponse: true`). State is in SQLite, so there is no session affinity requirement.
+- Transport: `StreamableHTTPServerTransport` in **stateless** mode (`sessionIdGenerator: undefined`, `enableJsonResponse: true`). State is in libSQL, so there is no session affinity requirement.
 - Per request: bearer auth → `req.mcpUser` → new `McpServer` + transport → `tools/call` handlers close over that user → transport closed on response close.
 - Input schemas are zod raw shapes; output schemas are zod objects and successful results return both JSON text content and `structuredContent`.
 - Tool errors return `isError: true` with `{ok:false,error:{code,message,details?}}` in text content.
@@ -195,9 +197,15 @@ The 40 sample intents include 5 that cannot be fulfilled from the dataset becaus
 
 The first eval run exposed a real bug: the allergen gate returned `allowed:true` when the user came from the HTTP layer. `publicUser()` converts `users.allergens` from JSON text to an array, but `parseJson` called `JSON.parse` on that array, silently fell back to `[]`, and the allergen list became empty. The fix was in `parseJson` (return non-string values as-is), not in a prompt. After the fix the gate blocks prawn curry for a shellfish-allergic user through MCP and chat. A second eval finding was that the planner relaxed an explicit "Chinese" cuisine when every Chinese dish had soy, and ordered an unrelated Idli Sambar. Explicit cuisine is now a strict filter; when no safe dish exists the agent refuses instead of substituting. Both changes are covered by tests (`tests/api.test.mjs`, `tests/mcp.test.mjs`).
 
+## Local and Vercel deployment
+
+- **PC:** `npm start` opens `file:./data/twiggy.db`; no environment variables are required. `npm run db:seed` seeds it.
+- **Vercel:** `api/index.js` is the Function entry, `vercel.json` rewrites `/api/*` and `/mcp` to it and includes `data/**`. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`; run `npm run db:seed` once with those variables. Functions are stateless; the DB holds all users, carts, confirmations, orders and conversations.
+- **SSE:** chat and order streams are request-bound. Vercel Hobby allows up to 300 seconds per function, and the order stream self-terminates after 180 seconds, so no background worker is required.
+
 ## Tradeoffs and known limits
 
-- SQLite on a single instance is perfect for the challenge and local reproducibility; a multi-instance deployment needs Postgres/Neon and a shared session-free MCP transport (already stateless).
+- Local SQLite is perfect for the challenge and local reproducibility; Vercel needs hosted Turso (or another shared database) because its filesystem is ephemeral. The MCP transport is already stateless.
 - The simulator is accelerated (seconds, not the displayed ETA in minutes). `eta_minutes` is the customer-facing estimate; `SIM_*_SECONDS` drives the demo lifecycle.
 - `is_open` from the dataset is authoritative; opening hours are displayed but not evaluated against the wall clock.
 - The deterministic planner handles the sample intents, multi-turn edits and Hinglish keywords, but it is not an open-ended conversation model. With an LLM key, the same tools are exposed to a general tool-calling model; without a key, unknown free-form phrasing may need a clarification.
