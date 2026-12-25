@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import { loadConfig } from './config.js';
 import { openDb } from './db.js';
 import { createApp } from './app.js';
@@ -9,7 +10,8 @@ export async function startServer({ cfg = loadConfig(), dbPath = cfg.databasePat
   return { server, app, db, cfg };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// pathToFileURL handles Windows drive letters, backslashes and spaces in the repo path.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { server, cfg, db } = await startServer();
   const port = cfg.port;
   console.log(`Twiggy Genie listening on http://localhost:${port}`);
