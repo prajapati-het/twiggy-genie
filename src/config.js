@@ -15,7 +15,8 @@ export function loadConfig(overrides = {}) {
   const cfg = {
     port: num(env.PORT, 8080),
     baseUrl: env.BASE_URL || `http://localhost:${num(env.PORT, 8080)}`,
-    databasePath: env.DATABASE_PATH || path.join(ROOT, 'data', 'twiggy.db'),
+    databasePath: env.TURSO_DATABASE_URL || env.DATABASE_PATH || path.join(ROOT, 'data', 'twiggy.db'),
+    databaseAuthToken: env.TURSO_AUTH_TOKEN || '',
     corsOrigin: env.CORS_ORIGIN || '*',
     tokenTtlDays: num(env.TOKEN_TTL_DAYS, 30),
     confirmationTtlSeconds: num(env.CONFIRMATION_TTL_SECONDS, 600),

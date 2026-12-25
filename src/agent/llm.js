@@ -66,7 +66,7 @@ function addUsage(total, usage) {
 
 export async function runLlmAgent(ctx) {
   const { db, cfg, user, state, message, tool, conversationId } = ctx;
-  const historyRows = db.prepare('SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 14').all(conversationId).reverse();
+  const historyRows = (await db.all('SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 14', [conversationId])).reverse();
   const messages = [{ role: 'system', content: systemPrompt(ctx) }];
   for (const row of historyRows) messages.push({ role: row.role, content: row.content });
   const tools = openAiTools();

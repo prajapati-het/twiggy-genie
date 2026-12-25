@@ -1,10 +1,9 @@
-import Database from 'better-sqlite3';
+import { createClient } from '@libsql/client';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './config.js';
 
 const SCHEMA = `
-PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS users (
@@ -144,44 +143,90 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id);
 `;
 
-export function openDb(databasePath, { seed = true } = {}) {
-  if (databasePath !== ':memory:') {
-    fs.mkdirSync(path.dirname(databasePath), { recursive: true });
+function toUrl(databasePath) {
+  const value = String(databasePath || '');
+  if (value === ':memory:' || value === 'file::memory:') return 'file::memory:';
+  if (/^(file:|libsql:|https?:)/.test(value)) return value;
+  return `file:${path.resolve(value)}`;
+}
+
+class Executor {
+  constructor(client) { this.client = client; }
+  async execute(sql, args = []) {
+    return this.client.execute({ sql, args });
   }
-  const db = new Database(databasePath);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
-  db.exec(SCHEMA);
-  if (seed) seedDatabase(db);
+  async get(sql, args = []) {
+    const rs = await this.execute(sql, args);
+    return rs.rows[0] ? { ...rs.rows[0] } : undefined;
+  }
+  async all(sql, args = []) {
+    const rs = await this.execute(sql, args);
+    return rs.rows.map((row) => ({ ...row }));
+  }
+  async run(sql, args = []) {
+    const rs = await this.execute(sql, args);
+    return {
+      changes: Number(rs.rowsAffected || 0),
+      lastInsertRowid: rs.lastInsertRowid !== undefined && rs.lastInsertRowid !== null ? Number(rs.lastInsertRowid) : undefined,
+    };
+  }
+  async exec(sql) { await this.client.executeMultiple(sql); }
+  async batch(stmts) { return this.client.batch(stmts); }
+}
+
+export class Db extends Executor {
+  async transaction(fn) {
+    const tx = await this.client.transaction('write');
+    try {
+      const result = await fn(new Executor(tx));
+      await tx.commit();
+      return result;
+    } catch (e) {
+      try { await tx.rollback(); } catch { /* ignore rollback error */ }
+      throw e;
+    }
+  }
+  close() { this.client.close(); }
+}
+
+/**
+ * Works with a local SQLite file on a PC (file:./data/twiggy.db) and with a hosted
+ * libSQL/Turso database in a serverless environment (libsql://... + auth token).
+ */
+export async function openDb(databasePath = path.join(ROOT, 'data', 'twiggy.db'), { seed = true, authToken = '', dataDir = path.join(ROOT, 'data') } = {}) {
+  const url = toUrl(databasePath);
+  if (url.startsWith('file:') && url !== 'file::memory:') {
+    const filePath = url.slice('file:'.length);
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  }
+  const client = createClient({ url, ...(authToken ? { authToken } : {}) });
+  const db = new Db(client);
+  await db.exec(SCHEMA);
+  if (seed) await seedDatabase(db, dataDir);
   return db;
 }
 
-export function seedDatabase(db, dataDir = path.join(ROOT, 'data')) {
-  const existing = db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n;
+export async function seedDatabase(db, dataDir = path.join(ROOT, 'data')) {
+  const existing = (await db.get('SELECT COUNT(*) AS n FROM restaurants')).n;
   if (existing > 0) return { seeded: false, restaurants: existing };
   const restaurants = JSON.parse(fs.readFileSync(path.join(dataDir, 'restaurants.json'), 'utf8'));
   const dishes = JSON.parse(fs.readFileSync(path.join(dataDir, 'dishes.json'), 'utf8'));
-  const insertRestaurant = db.prepare(`
+  const restaurantSql = `
     INSERT INTO restaurants (id,name,city,cuisine,description,lat,lng,rating,open_hours,is_open,price_band)
-    VALUES (@id,@name,@city,@cuisine,@description,@lat,@lng,@rating,@open_hours,@is_open,@price_band)
-  `);
-  const insertDish = db.prepare(`
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)
+  `;
+  const dishSql = `
     INSERT INTO dishes (id,restaurant_id,name,veg_type,jain_friendly,spice_level,allergens,price,prep_minutes,rating)
-    VALUES (@id,@restaurant_id,@name,@veg_type,@jain_friendly,@spice_level,@allergens,@price,@prep_minutes,@rating)
-  `);
-  const seed = db.transaction(() => {
-    for (const r of restaurants) {
-      insertRestaurant.run({ ...r, is_open: r.is_open ? 1 : 0 });
-    }
-    for (const d of dishes) {
-      insertDish.run({
-        ...d,
-        jain_friendly: d.jain_friendly ? 1 : 0,
-        allergens: JSON.stringify(d.allergens || []),
-      });
-    }
+    VALUES (?,?,?,?,?,?,?,?,?,?)
+  `;
+  const statements = [
+    ...restaurants.map((r) => ({ sql: restaurantSql, args: [r.id, r.name, r.city, r.cuisine, r.description, r.lat, r.lng, r.rating, r.open_hours, r.is_open ? 1 : 0, r.price_band] })),
+    ...dishes.map((d) => ({ sql: dishSql, args: [d.id, d.restaurant_id, d.name, d.veg_type, d.jain_friendly ? 1 : 0, d.spice_level, JSON.stringify(d.allergens || []), d.price, d.prep_minutes, d.rating] })),
+  ];
+  // Batch inside one transaction: fast locally and only a handful of round trips to Turso.
+  await db.transaction(async (tx) => {
+    for (let i = 0; i < statements.length; i += 500) await tx.batch(statements.slice(i, i + 500));
   });
-  seed();
   return { seeded: true, restaurants: restaurants.length, dishes: dishes.length };
 }
 

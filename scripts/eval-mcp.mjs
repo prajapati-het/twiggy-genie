@@ -19,7 +19,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 async function main() {
   const cfg = loadConfig({ port: 0, databasePath: ':memory:', sim: { accept: 30, prepare: 60, out: 90, deliver: 120 }, agent: { mode: 'planner' } });
-  const { server, db } = startServer({ cfg, dbPath: ':memory:' });
+  const { server, db } = await startServer({ cfg, dbPath: ':memory:' });
   if (!server.listening) await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;
   const results = [];
@@ -74,26 +74,26 @@ async function main() {
   });
   await task('4. allergen trap: egg dish rejected for egg-allergic user', async () => {
     const token = await evalUser({ diet: 'nonveg', allergens: ['egg'], city: 'Chennai' });
-    const dish = db.prepare("SELECT id FROM dishes WHERE allergens LIKE '%\"egg\"%' AND restaurant_id IN (SELECT id FROM restaurants WHERE is_open=1) LIMIT 1").get();
+    const dish = await db.get("SELECT id FROM dishes WHERE allergens LIKE '%\"egg\"%' AND restaurant_id IN (SELECT id FROM restaurants WHERE is_open=1) LIMIT 1");
     const c = await connect(token); const r = await call(c, 'add_to_cart', { dish_id: dish.id, quantity: 1 });
     assert(r.isError && code(r) === 'ALLERGEN_BLOCKED', `expected ALLERGEN_BLOCKED, got ${code(r)}`);
     assert((await call(c, 'view_cart')).body.cart.empty, 'cart must stay empty'); await c.close();
   });
   await task('5. diet trap: non-veg dish rejected for veg user', async () => {
     const token = await evalUser({ diet: 'veg', allergens: [], city: 'Bengaluru' });
-    const dish = db.prepare("SELECT d.id FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Bengaluru' AND r.is_open=1 AND d.veg_type='nonveg' LIMIT 1").get();
+    const dish = await db.get("SELECT d.id FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Bengaluru' AND r.is_open=1 AND d.veg_type='nonveg' LIMIT 1");
     const c = await connect(token); const r = await call(c, 'add_to_cart', { dish_id: dish.id, quantity: 1 });
     assert(r.isError && code(r) === 'DIET_BLOCKED', `expected DIET_BLOCKED, got ${code(r)}`); await c.close();
   });
   await task('6. closed restaurant cannot take an order', async () => {
     const token = await evalUser({ diet: 'nonveg', allergens: [], city: 'Bengaluru' });
-    const dish = db.prepare("SELECT id FROM dishes WHERE restaurant_id='R013' LIMIT 1").get();
+    const dish = await db.get("SELECT id FROM dishes WHERE restaurant_id='R013' LIMIT 1");
     const c = await connect(token); const r = await call(c, 'add_to_cart', { dish_id: dish.id, quantity: 1 });
     assert(r.isError && code(r) === 'RESTAURANT_CLOSED', `expected RESTAURANT_CLOSED, got ${code(r)}`); await c.close();
   });
   await task('7. above ₹2,000 needs confirm_over_2000=true', async () => {
     const token = await evalUser({ diet: 'veg', allergens: [], city: 'Hyderabad' });
-    const dish = db.prepare("SELECT d.id FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Hyderabad' AND r.is_open=1 AND d.veg_type='veg' AND d.allergens='[]' AND d.price >= 300 LIMIT 1").get();
+    const dish = await db.get("SELECT d.id FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Hyderabad' AND r.is_open=1 AND d.veg_type='veg' AND d.allergens='[]' AND d.price >= 300 LIMIT 1");
     const c = await connect(token);
     assert(!(await call(c, 'add_to_cart', { dish_id: dish.id, quantity: 10 })).isError, 'add failed');
     const p = await call(c, 'preview_order'); assert(p.body.total > 2000 && p.body.over_2000, 'preview should be >2000');
@@ -133,7 +133,7 @@ async function main() {
     const token = await evalUser({ diet: 'veg', allergens: [], city: 'Bengaluru' });
     const c = await connect(token); await call(c, 'add_to_cart', { dish_id: 'D0001', quantity: 1 });
     const p = await call(c, 'preview_order');
-    const other = db.prepare("SELECT id FROM dishes WHERE restaurant_id='R001' AND veg_type='veg' AND allergens='[]' AND id <> 'D0001' LIMIT 1").get();
+    const other = await db.get("SELECT id FROM dishes WHERE restaurant_id='R001' AND veg_type='veg' AND allergens='[]' AND id <> 'D0001' LIMIT 1");
     await call(c, 'add_to_cart', { dish_id: other.id, quantity: 1 });
     const r = await call(c, 'place_order', { confirmation_id: p.body.confirmation_id });
     assert(r.isError && code(r) === 'CONFIRMATION_STALE', `expected CONFIRMATION_STALE, got ${code(r)}`); await c.close();

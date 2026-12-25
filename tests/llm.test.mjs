@@ -47,7 +47,7 @@ before(async () => {
     port: 0, databasePath: ':memory:', sim: { accept: 30, prepare: 60, out: 90, deliver: 120 },
     agent: { mode: 'llm', llmBaseUrl: mockBase, llmModel: 'mock-model', llmApiKey: 'mock-key', llmTimeoutMs: 5000, llmMaxSteps: 6 },
   });
-  ({ server: appServer, db } = startServer({ cfg, dbPath: ':memory:' }));
+  ({ server: appServer, db } = await startServer({ cfg, dbPath: ':memory:' }));
   if (!appServer.listening) await once(appServer, 'listening');
   appBase = `http://127.0.0.1:${appServer.address().port}`;
   closeApp = () => { appServer.close(); mockServer.close(); try { db.close(); } catch { /* ignore */ } };
@@ -91,7 +91,7 @@ test('LLM tool loop cannot place an order in the same turn as preview_order (cod
   assert.ok(preview);
 
   // Read the pending confirmation id from the database to emulate the next user turn.
-  const pending = db.prepare('SELECT state FROM conversations WHERE id = ?').get(r1.conversationId);
+  const pending = await db.get('SELECT state FROM conversations WHERE id = ?', [r1.conversationId]);
   lastPreviewId = JSON.parse(pending.state).pending.confirmation_id;
   mockPhase = 'yes_place';
   const r2 = await chat(token, 'yes', r1.conversationId);

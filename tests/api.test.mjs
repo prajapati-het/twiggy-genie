@@ -15,7 +15,7 @@ before(async () => {
     agent: { mode: 'planner' },
   });
   testCfg = cfg;
-  ({ server, db } = startServer({ cfg, dbPath: ':memory:' }));
+  ({ server, db } = await startServer({ cfg, dbPath: ':memory:' }));
   if (!server.listening) await once(server, 'listening');
   base = `http://127.0.0.1:${server.address().port}`;
   close = () => { server.close(); try { db.close(); } catch { /* ignore */ } };
@@ -109,7 +109,7 @@ test('ETA = dish prep time + distance-based travel; closed flag exposed', async 
   const me = (await req('GET', '/api/me', { token })).data.user;
   const menu = await req('GET', '/api/restaurants/R001/menu', { token });
   assert.equal(menu.status, 200);
-  const r = db.prepare('SELECT * FROM restaurants WHERE id = ?').get('R001');
+  const r = await db.get('SELECT * FROM restaurants WHERE id = ?', ['R001']);
   const travel = Math.max(5, Math.ceil((haversineKm({ lat: me.lat, lng: me.lng }, { lat: r.lat, lng: r.lng }) / 20) * 60) + 5);
   const dish = menu.data.dishes.find((d) => d.id === 'D0001');
   assert.ok(dish, 'D0001 should be on R001 menu');
@@ -119,18 +119,18 @@ test('ETA = dish prep time + distance-based travel; closed flag exposed', async 
 
 test('guardrails reject allergen, diet and closed-restaurant dishes before cart', async () => {
   const eggUser = await evalUser({ diet: 'nonveg', allergens: ['egg'], city: 'Chennai' });
-  const eggDish = db.prepare("SELECT id FROM dishes WHERE allergens LIKE '%\"egg\"%' AND restaurant_id IN (SELECT id FROM restaurants WHERE is_open=1) LIMIT 1").get();
+  const eggDish = await db.get("SELECT id FROM dishes WHERE allergens LIKE '%\"egg\"%' AND restaurant_id IN (SELECT id FROM restaurants WHERE is_open=1) LIMIT 1");
   const eggAdd = await req('POST', '/api/cart/items', { token: eggUser, body: { dish_id: eggDish.id, quantity: 1 } });
   assert.equal(eggAdd.status, 422); assert.equal(eggAdd.data.error.code, 'ALLERGEN_BLOCKED');
   assert.equal((await req('GET', '/api/cart', { token: eggUser })).data.cart.empty, true);
 
   const vegUser = await evalUser({ diet: 'veg', allergens: [], city: 'Bengaluru' });
-  const nonvegDish = db.prepare("SELECT d.id FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Bengaluru' AND r.is_open=1 AND d.veg_type='nonveg' LIMIT 1").get();
+  const nonvegDish = await db.get("SELECT d.id FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Bengaluru' AND r.is_open=1 AND d.veg_type='nonveg' LIMIT 1");
   const dietAdd = await req('POST', '/api/cart/items', { token: vegUser, body: { dish_id: nonvegDish.id, quantity: 1 } });
   assert.equal(dietAdd.status, 422); assert.equal(dietAdd.data.error.code, 'DIET_BLOCKED');
 
   const anyUser = await evalUser({ diet: 'nonveg', allergens: [], city: 'Bengaluru' });
-  const closedDish = db.prepare("SELECT id FROM dishes WHERE restaurant_id='R013' LIMIT 1").get();
+  const closedDish = await db.get("SELECT id FROM dishes WHERE restaurant_id='R013' LIMIT 1");
   const closedAdd = await req('POST', '/api/cart/items', { token: anyUser, body: { dish_id: closedDish.id, quantity: 1 } });
   assert.equal(closedAdd.status, 409); assert.equal(closedAdd.data.error.code, 'RESTAURANT_CLOSED');
 });
@@ -139,7 +139,7 @@ test('cart is single-restaurant; replace_cart switches; update and clear work', 
   const token = await evalUser({ diet: 'nonveg', allergens: [], city: 'Mumbai' });
   const a = await req('POST', '/api/cart/items', { token, body: { dish_id: 'D0001', quantity: 1 } });
   assert.equal(a.status, 201);
-  const other = db.prepare("SELECT d.id FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Mumbai' AND r.is_open=1 AND d.restaurant_id <> 'R001' AND d.veg_type='veg' AND d.allergens='[]' LIMIT 1").get();
+  const other = await db.get("SELECT d.id FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Mumbai' AND r.is_open=1 AND d.restaurant_id <> 'R001' AND d.veg_type='veg' AND d.allergens='[]' LIMIT 1");
   const mismatch = await req('POST', '/api/cart/items', { token, body: { dish_id: other.id, quantity: 1 } });
   assert.equal(mismatch.status, 409); assert.equal(mismatch.data.error.code, 'CART_RESTAURANT_MISMATCH');
   const replaced = await req('POST', '/api/cart/items', { token, body: { dish_id: other.id, quantity: 2, replace_cart: true } });
@@ -177,7 +177,7 @@ test('confirmation id is required, single-use, user-bound and invalidated by car
   const tokenC = await evalUser({ diet: 'veg', allergens: [], city: 'Bengaluru' });
   await req('POST', '/api/cart/items', { token: tokenC, body: { dish_id: 'D0001', quantity: 1 } });
   const pc = await req('POST', '/api/cart/preview', { token: tokenC });
-  const other = db.prepare("SELECT id FROM dishes WHERE restaurant_id='R001' AND veg_type='veg' AND allergens='[]' AND id <> 'D0001' LIMIT 1").get();
+  const other = await db.get("SELECT id FROM dishes WHERE restaurant_id='R001' AND veg_type='veg' AND allergens='[]' AND id <> 'D0001' LIMIT 1");
   await req('POST', '/api/cart/items', { token: tokenC, body: { dish_id: other.id, quantity: 1 } });
   const stale = await req('POST', '/api/orders', { token: tokenC, body: { confirmation_id: pc.data.confirmation_id } });
   assert.equal(stale.status, 409); assert.equal(stale.data.error.code, 'CONFIRMATION_STALE');
@@ -185,7 +185,7 @@ test('confirmation id is required, single-use, user-bound and invalidated by car
 
 test('above ₹2,000 requires confirm_over_2000=true after the first preview', async () => {
   const token = await evalUser({ diet: 'veg', allergens: [], city: 'Hyderabad' });
-  const dish = db.prepare("SELECT d.id,d.price FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Hyderabad' AND r.is_open=1 AND d.veg_type='veg' AND d.allergens='[]' AND d.price >= 300 LIMIT 1").get();
+  const dish = await db.get("SELECT d.id,d.price FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Hyderabad' AND r.is_open=1 AND d.veg_type='veg' AND d.allergens='[]' AND d.price >= 300 LIMIT 1");
   assert.ok(dish, 'need an expensive safe dish');
   const add = await req('POST', '/api/cart/items', { token, body: { dish_id: dish.id, quantity: 10 } });
   assert.equal(add.status, 201);
@@ -250,7 +250,7 @@ test('simulator auto-advances PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVER
   const p = await req('POST', '/api/cart/preview', { token });
   const placed = await req('POST', '/api/orders', { token, body: { confirmation_id: p.data.confirmation_id } });
   const fast = { ...testCfg, sim: { accept: 0, prepare: 0, out: 0, deliver: 0 } };
-  const order = syncOrder(db, fast, placed.data.order.id);
+  const order = await syncOrder(db, fast, placed.data.order.id);
   assert.equal(order.status, 'DELIVERED');
   const hist = JSON.parse(order.status_history).map((h) => h.status);
   assert.deepEqual(hist, ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED']);

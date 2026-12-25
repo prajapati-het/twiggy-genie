@@ -24,23 +24,22 @@ export function publicUser(row) {
   };
 }
 
-export function issueToken(db, userId, { kind = 'session', ttlDays = 30 } = {}) {
+export async function issueToken(db, userId, { kind = 'session', ttlDays = 30 } = {}) {
   const token = `twg_${crypto.randomBytes(32).toString('base64url')}`;
   const created = new Date();
   const expires = new Date(created.getTime() + ttlDays * 86400_000);
-  db.prepare('INSERT INTO tokens (token_hash,user_id,kind,created_at,expires_at) VALUES (?,?,?,?,?)').run(
-    hashToken(token), userId, kind, created.toISOString(), expires.toISOString(),
-  );
+  await db.run('INSERT INTO tokens (token_hash,user_id,kind,created_at,expires_at) VALUES (?,?,?,?,?)',
+    [hashToken(token), userId, kind, created.toISOString(), expires.toISOString()]);
   return token;
 }
 
-export function tokenForRequest(db, token) {
+export async function tokenForRequest(db, token) {
   if (!token) return null;
-  const row = db.prepare(`
+  const row = await db.get(`
     SELECT u.*, t.expires_at AS token_expires_at, t.kind AS token_kind
     FROM tokens t JOIN users u ON u.id = t.user_id
     WHERE t.token_hash = ?
-  `).get(hashToken(token));
+  `, [hashToken(token)]);
   if (!row) return null;
   if (new Date(row.token_expires_at).getTime() <= Date.now()) return null;
   return row;
@@ -82,7 +81,7 @@ function validateProfileInput(input, { partial = false } = {}) {
   return { out, errors };
 }
 
-export function createUser(db, input, { evalUser = false } = {}) {
+export async function createUser(db, input, { evalUser = false } = {}) {
   const { out, errors } = validateProfileInput(input);
   if (!input.name && !evalUser) out.name = '';
   if (errors.length) {
@@ -97,15 +96,15 @@ export function createUser(db, input, { evalUser = false } = {}) {
     const err = new Error('A valid email is required'); err.code = 'VALIDATION'; throw err;
   }
   try {
-    const info = db.prepare(`
+    const info = await db.run(`
       INSERT INTO users (email,password_hash,name,phone,diet,allergens,city,address,lat,lng,default_budget,created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
-    `).run(
+    `, [
       email, passwordHash, out.name || (evalUser ? 'Eval User' : ''), out.phone || '', out.diet || 'veg',
       JSON.stringify(out.allergens || []), city, address,
       out.lat ?? centre.lat, out.lng ?? centre.lng, out.default_budget ?? 500, nowIso(),
-    );
-    return db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+    ]);
+    return await db.get('SELECT * FROM users WHERE id = ?', [info.lastInsertRowid]);
   } catch (e) {
     if (String(e.message).includes('UNIQUE')) {
       const err = new Error('An account with this email already exists'); err.code = 'EMAIL_TAKEN'; throw err;
@@ -114,30 +113,30 @@ export function createUser(db, input, { evalUser = false } = {}) {
   }
 }
 
-export function signup(db, input) {
+export async function signup(db, input) {
   if (!input.password || String(input.password).length < 8) {
     const err = new Error('Password must be at least 8 characters'); err.code = 'VALIDATION'; throw err;
   }
-  const user = createUser(db, input);
-  const token = issueToken(db, user.id);
+  const user = await createUser(db, input);
+  const token = await issueToken(db, user.id);
   return { token, user: publicUser(user) };
 }
 
-export function login(db, email, password) {
-  const row = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim().toLowerCase());
+export async function login(db, email, password) {
+  const row = await db.get('SELECT * FROM users WHERE email = ?', [String(email || '').trim().toLowerCase()]);
   if (!row || !bcrypt.compareSync(String(password || ''), row.password_hash)) {
     const err = new Error('Invalid email or password'); err.code = 'INVALID_CREDENTIALS'; throw err;
   }
-  const token = issueToken(db, row.id);
+  const token = await issueToken(db, row.id);
   return { token, user: publicUser(row) };
 }
 
-export function updateProfile(db, userId, input) {
+export async function updateProfile(db, userId, input) {
   const { out, errors } = validateProfileInput(input, { partial: true });
   if (errors.length) {
     const err = new Error(errors.join('; ')); err.code = 'VALIDATION'; throw err;
   }
-  const current = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  const current = await db.get('SELECT * FROM users WHERE id = ?', [userId]);
   if (!current) {
     const err = new Error('User not found'); err.code = 'NOT_FOUND'; throw err;
   }
@@ -152,16 +151,16 @@ export function updateProfile(db, userId, input) {
     lng: out.lng ?? current.lng,
     default_budget: out.default_budget ?? current.default_budget,
   };
-  db.prepare(`
-    UPDATE users SET name=@name, phone=@phone, diet=@diet, allergens=@allergens, city=@city,
-      address=@address, lat=@lat, lng=@lng, default_budget=@default_budget WHERE id=@id
-  `).run({ ...next, id: userId });
-  return publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(userId));
+  await db.run(`
+    UPDATE users SET name=?, phone=?, diet=?, allergens=?, city=?,
+      address=?, lat=?, lng=?, default_budget=? WHERE id=?
+  `, [next.name, next.phone, next.diet, next.allergens, next.city, next.address, next.lat, next.lng, next.default_budget, userId]);
+  return publicUser(await db.get('SELECT * FROM users WHERE id = ?', [userId]));
 }
 
-export function createEvalUser(db, profile = {}, ttlDays = 30) {
+export async function createEvalUser(db, profile = {}, ttlDays = 30) {
   const city = profile.city;
-  const user = createUser(db, {
+  const user = await createUser(db, {
     email: `eval-${crypto.randomUUID()}@twiggy.test`,
     diet: profile.diet || 'veg',
     allergens: profile.allergens || [],
@@ -173,15 +172,15 @@ export function createEvalUser(db, profile = {}, ttlDays = 30) {
     name: 'Eval User',
     password_hash: bcrypt.hashSync(crypto.randomBytes(18).toString('hex'), 4),
   }, { evalUser: true });
-  const token = issueToken(db, user.id, { kind: 'eval', ttlDays });
+  const token = await issueToken(db, user.id, { kind: 'eval', ttlDays });
   return { token, user: publicUser(user) };
 }
 
-export function revokeToken(db, token) {
+export async function revokeToken(db, token) {
   if (!token) return;
-  db.prepare('DELETE FROM tokens WHERE token_hash = ?').run(hashToken(token));
+  await db.run('DELETE FROM tokens WHERE token_hash = ?', [hashToken(token)]);
 }
 
-export function countUsers(db) {
-  return db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+export async function countUsers(db) {
+  return (await db.get('SELECT COUNT(*) AS n FROM users')).n;
 }

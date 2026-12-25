@@ -4,10 +4,10 @@ import { ROOT } from './config.js';
 import {
   bearerToken, tokenForRequest, publicUser, signup, login, createEvalUser, updateProfile, revokeToken,
 } from './auth.js';
-import { nowIso, parseJson } from './db.js';
+import { nowIso } from './db.js';
 import {
   ToolError, searchRestaurants, getMenu, addToCart, updateCart, clearCart, viewCart, previewOrder, placeOrder,
-  listOrders, trackOrder, cancelOrder, advanceOrder, orderView, getActiveCart,
+  listOrders, trackOrder, cancelOrder, advanceOrder, getActiveCart,
 } from './commerce.js';
 import { evaluateDish } from './guardrails.js';
 import { mcpAuthMiddleware, mcpHandler } from './mcp.js';
@@ -15,17 +15,21 @@ import { runAgent, listConversations, conversationMessages, llmConfigured } from
 
 const VERSION = '1.0.0';
 
+const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
 function authRequired(db) {
   return (req, res, next) => {
-    const token = bearerToken(req);
-    const row = token ? tokenForRequest(db, token) : null;
-    if (!row) {
-      res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Missing or invalid bearer token.' } });
-      return;
-    }
-    req.user = publicUser(row);
-    req.authToken = token;
-    next();
+    Promise.resolve().then(async () => {
+      const token = bearerToken(req);
+      const row = token ? await tokenForRequest(db, token) : null;
+      if (!row) {
+        res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Missing or invalid bearer token.' } });
+        return;
+      }
+      req.user = publicUser(row);
+      req.authToken = token;
+      next();
+    }).catch(next);
   };
 }
 
@@ -43,22 +47,22 @@ function listParam(v) {
   return String(v).split(',').map((s) => s.trim()).filter(Boolean);
 }
 
-function pruneUnsafeCart(db, cfg, user) {
-  const cart = getActiveCart(db, user.id);
+async function pruneUnsafeCart(db, cfg, user) {
+  const cart = await getActiveCart(db, user.id);
   if (!cart) return [];
-  const rows = db.prepare('SELECT d.* FROM cart_items ci JOIN dishes d ON d.id = ci.dish_id WHERE ci.cart_id = ?').all(cart.id);
+  const rows = await db.all('SELECT d.* FROM cart_items ci JOIN dishes d ON d.id = ci.dish_id WHERE ci.cart_id = ?', [cart.id]);
   const removed = [];
   for (const d of rows) {
     const ev = evaluateDish(user, d);
     if (!ev.allowed) {
-      db.prepare('DELETE FROM cart_items WHERE cart_id=? AND dish_id=?').run(cart.id, d.id);
+      await db.run('DELETE FROM cart_items WHERE cart_id=? AND dish_id=?', [cart.id, d.id]);
       removed.push({ dish_id: d.id, name: d.name, reasons: ev.reasons });
     }
   }
   if (removed.length) {
-    const left = db.prepare('SELECT COUNT(*) AS n FROM cart_items WHERE cart_id=?').get(cart.id).n;
-    if (left === 0) db.prepare('UPDATE carts SET restaurant_id=NULL, updated_at=? WHERE id=?').run(nowIso(), cart.id);
-    else db.prepare('UPDATE carts SET updated_at=? WHERE id=?').run(nowIso(), cart.id);
+    const left = (await db.get('SELECT COUNT(*) AS n FROM cart_items WHERE cart_id=?', [cart.id])).n;
+    if (left === 0) await db.run('UPDATE carts SET restaurant_id=NULL, updated_at=? WHERE id=?', [nowIso(), cart.id]);
+    else await db.run('UPDATE carts SET updated_at=? WHERE id=?', [nowIso(), cart.id]);
   }
   return removed;
 }
@@ -75,64 +79,60 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
   });
   app.use(express.json({ limit: '1mb' }));
   const requireAuth = authRequired(db);
-  const base = (user) => ({ db, cfg, user });
 
-  app.get('/api/health', (req, res) => {
+  app.get('/api/health', asyncRoute(async (req, res) => {
     res.json({
       ok: true, service: 'twiggy-genie', version: VERSION, time: nowIso(),
-      restaurants: db.prepare('SELECT COUNT(*) AS n FROM restaurants').get().n,
-      dishes: db.prepare('SELECT COUNT(*) AS n FROM dishes').get().n,
-      users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n,
+      restaurants: (await db.get('SELECT COUNT(*) AS n FROM restaurants')).n,
+      dishes: (await db.get('SELECT COUNT(*) AS n FROM dishes')).n,
+      users: (await db.get('SELECT COUNT(*) AS n FROM users')).n,
       agent_mode: llmConfigured(cfg) ? 'llm' : 'planner',
       mcp_endpoint: '/mcp',
+      database: String(cfg.databasePath).startsWith('libsql:') || String(cfg.databasePath).startsWith('http') ? 'hosted-libsql' : 'local-sqlite',
     });
-  });
+  }));
 
   // ---------------- Auth ----------------
-  app.post('/api/auth/signup', (req, res) => {
-    res.status(201).json(signup(db, req.body || {}));
-  });
-  app.post('/api/auth/login', (req, res) => {
-    res.json(login(db, req.body?.email, req.body?.password));
-  });
-  app.post('/api/auth/logout', requireAuth, (req, res) => {
-    revokeToken(db, req.authToken);
+  app.post('/api/auth/signup', asyncRoute(async (req, res) => {
+    res.status(201).json(await signup(db, req.body || {}));
+  }));
+  app.post('/api/auth/login', asyncRoute(async (req, res) => {
+    res.json(await login(db, req.body?.email, req.body?.password));
+  }));
+  app.post('/api/auth/logout', requireAuth, asyncRoute(async (req, res) => {
+    await revokeToken(db, req.authToken);
     res.json({ ok: true });
-  });
-  app.post('/api/eval/token', (req, res) => {
+  }));
+  app.post('/api/eval/token', asyncRoute(async (req, res) => {
     const p = req.body || {};
     if (!p.city) throw new ToolError('VALIDATION', 'city is required');
-    const result = createEvalUser(db, {
+    const result = await createEvalUser(db, {
       diet: p.diet || 'veg', allergens: p.allergens || [], city: p.city,
       budget: p.budget ?? p.default_budget ?? 500, address: p.address, lat: p.lat, lng: p.lng,
     }, cfg.tokenTtlDays);
     res.status(201).json({ token: result.token, user_id: result.user.id, user: result.user, profile: result.user });
-  });
+  }));
 
   // ---------------- Profile ----------------
-  app.get('/api/me', requireAuth, (req, res) => {
-    const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-    res.json({ user: publicUser(fresh) });
-  });
-  app.get('/api/profile', requireAuth, (req, res) => {
-    const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-    res.json({ user: publicUser(fresh) });
-  });
-  app.patch('/api/me', requireAuth, (req, res) => {
-    const user = updateProfile(db, req.user.id, req.body || {});
-    const removed = pruneUnsafeCart(db, cfg, user);
-    res.json({ user, cart_removed: removed });
-  });
-  app.patch('/api/profile', requireAuth, (req, res) => {
-    const user = updateProfile(db, req.user.id, req.body || {});
-    const removed = pruneUnsafeCart(db, cfg, user);
-    res.json({ user, cart_removed: removed });
-  });
+  app.get('/api/me', requireAuth, asyncRoute(async (req, res) => {
+    res.json({ user: publicUser(await db.get('SELECT * FROM users WHERE id = ?', [req.user.id])) });
+  }));
+  app.get('/api/profile', requireAuth, asyncRoute(async (req, res) => {
+    res.json({ user: publicUser(await db.get('SELECT * FROM users WHERE id = ?', [req.user.id])) });
+  }));
+  app.patch('/api/me', requireAuth, asyncRoute(async (req, res) => {
+    const user = await updateProfile(db, req.user.id, req.body || {});
+    res.json({ user, cart_removed: await pruneUnsafeCart(db, cfg, user) });
+  }));
+  app.patch('/api/profile', requireAuth, asyncRoute(async (req, res) => {
+    const user = await updateProfile(db, req.user.id, req.body || {});
+    res.json({ user, cart_removed: await pruneUnsafeCart(db, cfg, user) });
+  }));
 
   // ---------------- Commerce ----------------
-  app.get('/api/restaurants', requireAuth, (req, res) => {
+  app.get('/api/restaurants', requireAuth, asyncRoute(async (req, res) => {
     const q = req.query;
-    const params = {
+    res.json(await searchRestaurants(db, cfg, req.user, {
       city: q.city || undefined,
       query: q.query || q.q || undefined,
       cuisine: q.cuisine || undefined,
@@ -148,12 +148,11 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
       open_now: q.open_now === undefined ? undefined : queryBool(q.open_now),
       sort: q.sort || undefined,
       limit: queryNumber(q.limit),
-    };
-    res.json(searchRestaurants(db, cfg, req.user, params));
-  });
-  app.get('/api/restaurants/:id/menu', requireAuth, (req, res) => {
+    }));
+  }));
+  app.get('/api/restaurants/:id/menu', requireAuth, asyncRoute(async (req, res) => {
     const q = req.query;
-    res.json(getMenu(db, cfg, req.user, req.params.id, {
+    res.json(await getMenu(db, cfg, req.user, req.params.id, {
       query: q.query || q.q || undefined,
       veg_only: queryBool(q.veg_only ?? q.veg),
       jain_only: queryBool(q.jain_only),
@@ -164,58 +163,70 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
       extra_allergens: listParam(q.extra_allergens ?? q.exclude_allergens),
       include_blocked: queryBool(q.include_blocked),
     }));
-  });
-  app.get('/api/restaurants/:id', requireAuth, (req, res) => {
-    res.json(getMenu(db, cfg, req.user, req.params.id, {}));
-  });
+  }));
+  app.get('/api/restaurants/:id', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await getMenu(db, cfg, req.user, req.params.id, {}));
+  }));
 
-  app.get('/api/cart', requireAuth, (req, res) => res.json(viewCart(db, cfg, req.user)));
-  app.post('/api/cart/items', requireAuth, (req, res) => {
-    res.status(201).json(addToCart(db, cfg, req.user, req.body || {}));
-  });
-  app.patch('/api/cart/items/:dishId', requireAuth, (req, res) => {
-    res.json(updateCart(db, cfg, req.user, { dish_id: req.params.dishId, quantity: req.body?.quantity }));
-  });
-  app.delete('/api/cart/items/:dishId', requireAuth, (req, res) => {
-    res.json(updateCart(db, cfg, req.user, { dish_id: req.params.dishId, quantity: 0 }));
-  });
-  app.delete('/api/cart', requireAuth, (req, res) => res.json(clearCart(db, cfg, req.user)));
-  app.post('/api/cart/clear', requireAuth, (req, res) => res.json(clearCart(db, cfg, req.user)));
-  app.post('/api/cart/preview', requireAuth, (req, res) => res.json(previewOrder(db, cfg, req.user)));
+  app.get('/api/cart', requireAuth, asyncRoute(async (req, res) => res.json(await viewCart(db, cfg, req.user))));
+  app.post('/api/cart/items', requireAuth, asyncRoute(async (req, res) => {
+    res.status(201).json(await addToCart(db, cfg, req.user, req.body || {}));
+  }));
+  app.patch('/api/cart/items/:dishId', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await updateCart(db, cfg, req.user, { dish_id: req.params.dishId, quantity: req.body?.quantity }));
+  }));
+  app.delete('/api/cart/items/:dishId', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await updateCart(db, cfg, req.user, { dish_id: req.params.dishId, quantity: 0 }));
+  }));
+  app.delete('/api/cart', requireAuth, asyncRoute(async (req, res) => res.json(await clearCart(db, cfg, req.user))));
+  app.post('/api/cart/clear', requireAuth, asyncRoute(async (req, res) => res.json(await clearCart(db, cfg, req.user))));
+  app.post('/api/cart/preview', requireAuth, asyncRoute(async (req, res) => res.json(await previewOrder(db, cfg, req.user))));
 
-  app.post('/api/orders', requireAuth, (req, res) => {
-    res.status(201).json(placeOrder(db, cfg, req.user, req.body || {}));
-  });
-  app.get('/api/orders', requireAuth, (req, res) => res.json({ ok: true, orders: listOrders(db, cfg, req.user, queryNumber(req.query.limit) || 20) }));
-  app.get('/api/orders/:id/stream', requireAuth, (req, res) => {
-    const order = db.prepare('SELECT * FROM orders WHERE id = ? AND user_id = ?').get(String(req.params.id).toUpperCase(), req.user.id);
+  app.post('/api/orders', requireAuth, asyncRoute(async (req, res) => {
+    res.status(201).json(await placeOrder(db, cfg, req.user, req.body || {}));
+  }));
+  app.get('/api/orders', requireAuth, asyncRoute(async (req, res) => {
+    res.json({ ok: true, orders: await listOrders(db, cfg, req.user, queryNumber(req.query.limit) || 20) });
+  }));
+  app.get('/api/orders/:id/stream', requireAuth, asyncRoute(async (req, res) => {
+    const order = await db.get('SELECT * FROM orders WHERE id = ? AND user_id = ?', [String(req.params.id).toUpperCase(), req.user.id]);
     if (!order) throw new ToolError('ORDER_NOT_FOUND', 'Order not found.', { status: 404 });
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.flushHeaders();
-    const send = () => {
+    let closed = false;
+    let busy = false;
+    const send = async () => {
+      if (closed || busy) return;
+      busy = true;
       try {
-        const latest = trackOrder(db, cfg, req.user, order.id).order;
-        res.write(`event: order\ndata: ${JSON.stringify({ order: latest })}\n\n`);
-        if (['DELIVERED', 'CANCELLED'].includes(latest.status)) { clearInterval(timer); res.end(); }
-      } catch (e) { res.write(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`); clearInterval(timer); res.end(); }
+        const latest = (await trackOrder(db, cfg, req.user, order.id)).order;
+        if (!closed) res.write(`event: order\ndata: ${JSON.stringify({ order: latest })}\n\n`);
+        if (['DELIVERED', 'CANCELLED'].includes(latest.status)) { clearInterval(timer); clearTimeout(maxTimer); if (!closed) res.end(); }
+      } catch (e) {
+        if (!closed) { res.write(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`); res.end(); }
+        clearInterval(timer); clearTimeout(maxTimer);
+      } finally { busy = false; }
     };
     const timer = setInterval(send, 1000);
-    const maxTimer = setTimeout(() => { clearInterval(timer); res.end(); }, 180000);
-    req.on('close', () => { clearInterval(timer); clearTimeout(maxTimer); });
-    send();
-  });
-  app.get('/api/orders/:id', requireAuth, (req, res) => res.json(trackOrder(db, cfg, req.user, req.params.id)));
-  app.post('/api/orders/:id/cancel', requireAuth, (req, res) => {
-    res.json(cancelOrder(db, cfg, req.user, { order_id: req.params.id, reason: req.body?.reason }));
-  });
-  app.post('/api/orders/:id/advance', requireAuth, (req, res) => {
-    res.json(advanceOrder(db, cfg, req.user, req.params.id));
-  });
+    const maxTimer = setTimeout(() => { clearInterval(timer); if (!closed) res.end(); }, 180000);
+    req.on('close', () => { closed = true; clearInterval(timer); clearTimeout(maxTimer); });
+    await send();
+  }));
+  app.get('/api/orders/:id', requireAuth, asyncRoute(async (req, res) => res.json(await trackOrder(db, cfg, req.user, req.params.id))));
+  app.post('/api/orders/:id/cancel', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await cancelOrder(db, cfg, req.user, { order_id: req.params.id, reason: req.body?.reason }));
+  }));
+  app.post('/api/orders/:id/advance', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await advanceOrder(db, cfg, req.user, req.params.id));
+  }));
 
   // ---------------- Genie chat ----------------
   app.post('/api/chat', requireAuth, async (req, res) => {
     const { message, conversation_id, hour } = req.body || {};
-    if (!message || !String(message).trim()) throw new ToolError('VALIDATION', 'message is required');
+    if (!message || !String(message).trim()) {
+      res.status(400).json({ error: { code: 'VALIDATION', message: 'message is required' } });
+      return;
+    }
     res.set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.flushHeaders();
     const emit = (event, data) => {
@@ -223,9 +234,8 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
       res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     };
     try {
-      const result = await runAgent({ db, cfg, user: req.user, conversationId: conversation_id, message: String(message), hour: Number.isFinite(Number(hour)) ? Number(hour) : undefined, emit });
+      await runAgent({ db, cfg, user: req.user, conversationId: conversation_id, message: String(message), hour: Number.isFinite(Number(hour)) ? Number(hour) : undefined, emit });
       if (!res.writableEnded) res.end();
-      return result;
     } catch (e) {
       console.error('[chat] failed:', e);
       emit('error', { message: e instanceof ToolError ? e.message : 'Genie hit an unexpected error. Please try again.' });
@@ -233,12 +243,14 @@ export function createApp({ db, cfg, staticDir = path.join(ROOT, 'public') }) {
       if (!res.writableEnded) res.end();
     }
   });
-  app.get('/api/conversations', requireAuth, (req, res) => res.json({ ok: true, conversations: listConversations(db, req.user.id) }));
-  app.get('/api/conversations/:id', requireAuth, (req, res) => {
-    const data = conversationMessages(db, req.user.id, req.params.id);
+  app.get('/api/conversations', requireAuth, asyncRoute(async (req, res) => {
+    res.json({ ok: true, conversations: await listConversations(db, req.user.id) });
+  }));
+  app.get('/api/conversations/:id', requireAuth, asyncRoute(async (req, res) => {
+    const data = await conversationMessages(db, req.user.id, req.params.id);
     if (!data) throw new ToolError('CONVERSATION_NOT_FOUND', 'Conversation not found.', { status: 404 });
     res.json({ ok: true, ...data });
-  });
+  }));
 
   // ---------------- MCP ----------------
   app.all('/mcp', mcpAuthMiddleware(db), mcpHandler(db, cfg));

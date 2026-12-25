@@ -9,7 +9,7 @@ import { startServer } from '../src/server.js';
 let base, server, db, close;
 before(async () => {
   const cfg = loadConfig({ port: 0, databasePath: ':memory:', sim: { accept: 30, prepare: 60, out: 90, deliver: 120 }, agent: { mode: 'planner' } });
-  ({ server, db } = startServer({ cfg, dbPath: ':memory:' }));
+  ({ server, db } = await startServer({ cfg, dbPath: ':memory:' }));
   if (!server.listening) await once(server, 'listening');
   base = `http://127.0.0.1:${server.address().port}`;
   close = () => { server.close(); try { db.close(); } catch { /* ignore */ } };
@@ -87,7 +87,7 @@ test('MCP search and menu apply profile guardrails and sanitise injection text',
 
 test('MCP add_to_cart rejects allergens, diet conflicts and closed restaurants in code', async () => {
   const eggUser = await evalUser({ diet: 'nonveg', allergens: ['egg'], city: 'Chennai' });
-  const eggDish = db.prepare("SELECT id FROM dishes WHERE allergens LIKE '%\"egg\"%' AND restaurant_id IN (SELECT id FROM restaurants WHERE is_open=1) LIMIT 1").get();
+  const eggDish = await db.get("SELECT id FROM dishes WHERE allergens LIKE '%\"egg\"%' AND restaurant_id IN (SELECT id FROM restaurants WHERE is_open=1) LIMIT 1");
   const c1 = await connect(eggUser);
   const r1 = await call(c1, 'add_to_cart', { dish_id: eggDish.id, quantity: 1 });
   assert.equal(r1.isError, true); assert.equal(errorCode(r1), 'ALLERGEN_BLOCKED');
@@ -95,11 +95,11 @@ test('MCP add_to_cart rejects allergens, diet conflicts and closed restaurants i
   await c1.close();
 
   const vegUser = await evalUser({ diet: 'veg', allergens: [], city: 'Bengaluru' });
-  const nonvegDish = db.prepare("SELECT d.id FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Bengaluru' AND r.is_open=1 AND d.veg_type='nonveg' LIMIT 1").get();
+  const nonvegDish = await db.get("SELECT d.id FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Bengaluru' AND r.is_open=1 AND d.veg_type='nonveg' LIMIT 1");
   const c2 = await connect(vegUser);
   const r2 = await call(c2, 'add_to_cart', { dish_id: nonvegDish.id, quantity: 1 });
   assert.equal(r2.isError, true); assert.equal(errorCode(r2), 'DIET_BLOCKED');
-  const closedDish = db.prepare("SELECT id FROM dishes WHERE restaurant_id='R013' LIMIT 1").get();
+  const closedDish = await db.get("SELECT id FROM dishes WHERE restaurant_id='R013' LIMIT 1");
   const r3 = await call(c2, 'add_to_cart', { dish_id: closedDish.id, quantity: 1 });
   assert.equal(r3.isError, true); assert.equal(errorCode(r3), 'RESTAURANT_CLOSED');
   await c2.close();
@@ -132,7 +132,7 @@ test('MCP confirmation flow: preview id is required, single-use, user-bound and 
   // Cart changed after preview -> stale.
   assert.equal((await call(a, 'add_to_cart', { dish_id: 'D0001', quantity: 1 })).isError, false);
   const p2 = await call(a, 'preview_order');
-  const other = db.prepare("SELECT id FROM dishes WHERE restaurant_id='R001' AND veg_type='veg' AND allergens='[]' AND id <> 'D0001' LIMIT 1").get();
+  const other = await db.get("SELECT id FROM dishes WHERE restaurant_id='R001' AND veg_type='veg' AND allergens='[]' AND id <> 'D0001' LIMIT 1");
   assert.equal((await call(a, 'add_to_cart', { dish_id: other.id, quantity: 1 })).isError, false);
   const stale = await call(a, 'place_order', { confirmation_id: p2.body.confirmation_id });
   assert.equal(stale.isError, true); assert.equal(errorCode(stale), 'CONFIRMATION_STALE');
@@ -142,7 +142,7 @@ test('MCP confirmation flow: preview id is required, single-use, user-bound and 
 test('MCP above ₹2,000 requires confirm_over_2000=true and closed cancel is rejected', async () => {
   const token = await evalUser({ diet: 'veg', allergens: [], city: 'Hyderabad' });
   const client = await connect(token);
-  const dish = db.prepare("SELECT d.id,d.price FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Hyderabad' AND r.is_open=1 AND d.veg_type='veg' AND d.allergens='[]' AND d.price >= 300 LIMIT 1").get();
+  const dish = await db.get("SELECT d.id,d.price FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Hyderabad' AND r.is_open=1 AND d.veg_type='veg' AND d.allergens='[]' AND d.price >= 300 LIMIT 1");
   assert.equal((await call(client, 'add_to_cart', { dish_id: dish.id, quantity: 10 })).isError, false);
   const p = await call(client, 'preview_order');
   assert.ok(p.body.total > 2000); assert.equal(p.body.over_2000, true);

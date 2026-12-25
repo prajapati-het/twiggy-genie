@@ -59,8 +59,8 @@ function stemToken(t) {
   return t;
 }
 
-function findRestaurant(db, user, text) {
-  const all = db.prepare('SELECT * FROM restaurants').all();
+async function findRestaurant(db, user, text) {
+  const all = await db.all('SELECT * FROM restaurants');
   const normText = ` ${normName(text)} `;
   const exact = all.filter((r) => normText.includes(` ${normName(r.name)} `));
   if (exact.length) {
@@ -85,7 +85,7 @@ function findRestaurant(db, user, text) {
   return { notFound: phrase };
 }
 
-export function parseRequest(db, user, text) {
+export async function parseRequest(db, user, text) {
   const raw = String(text || '').trim();
   let t = lower(raw);
   let parseText = raw;
@@ -95,7 +95,7 @@ export function parseRequest(db, user, text) {
     extra_allergens: [], light: false, meal: null, sort: 'rating', wantsVeg: false, wantsJain: false, jainOnly: false,
     recommend: false, quick: false,
   };
-  const found = findRestaurant(db, user, raw);
+  const found = await findRestaurant(db, user, raw);
   if (found.restaurant) {
     out.restaurant = found.restaurant; out.restaurantInCity = found.inCity;
     // The restaurant name is not a dish/cuisine hint: "Dosa House 41" must not imply South Indian or a dosa dish.
@@ -380,7 +380,7 @@ function allergenTokenMatches(token, allergen) {
 async function findBlockedExamples(ctx, parsed) {
   const { db } = ctx;
   if (!parsed.dishTokens.length) return [];
-  const all = db.prepare('SELECT d.*, r.name AS restaurant_name, r.cuisine AS restaurant_cuisine, r.is_open, r.lat, r.lng, r.id AS r_id FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.city = ?').all(ctx.user.city);
+  const all = await ctx.db.all('SELECT d.*, r.name AS restaurant_name, r.cuisine AS restaurant_cuisine, r.is_open, r.lat, r.lng, r.id AS r_id FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.city = ?', [ctx.user.city]);
   const out = [];
   for (const d of all) {
     if (!parsed.dishTokens.every((t) => tokens(d.name).includes(t))) continue;
@@ -641,17 +641,17 @@ export async function runPlanner(ctx) {
       const original = state.pending.original_text || '';
       state.pending = null;
       if (isYes(text)) {
-        const fallback = { ...parseRequest(db, user, original), vague: false, max_budget: user.default_budget };
+        const fallback = { ...(await parseRequest(db, user, original)), vague: false, max_budget: user.default_budget };
         return { reply: await searchAddPreview(ctx, fallback, state), state };
       }
       const combined = original ? `${original} ${text}` : text;
-      const parsedCombined = parseRequest(db, user, combined);
+      const parsedCombined = await parseRequest(db, user, combined);
       if (!parsedCombined.vague) {
         const reply = await searchAddPreview(ctx, parsedCombined, state);
         return { reply, state };
       }
       // Still vague: use a safe popular default under the profile budget.
-      const fallback = parseRequest(db, user, original || text);
+      const fallback = await parseRequest(db, user, original || text);
       fallback.vague = false;
       fallback.max_budget = user.default_budget;
       return { reply: await searchAddPreview(ctx, fallback, state), state };
@@ -659,7 +659,7 @@ export async function runPlanner(ctx) {
 
     // ---- Swap for a less spicy dish ----
     if (/\b(swap|replace|less spicy|milder|mild|kam spicy|kam teekha|instead of)\b/i.test(t)) {
-      const parsedSwap = parseRequest(db, user, text);
+      const parsedSwap = await parseRequest(db, user, text);
       return { reply: await handleSwap(ctx, parsedSwap, state, text), state };
     }
 
@@ -669,7 +669,7 @@ export async function runPlanner(ctx) {
       /^(two|three|four|five|\d)\s+of\s+(?:those|them|that|it)\b/i.exec(t);
     if (makeIt) {
       const qty = NUMBER_WORDS[lower(makeIt[1])] || Number(makeIt[1]);
-      if (qty >= 1 && qty <= 50) return { reply: await handleMakeIt(ctx, parseRequest(db, user, text), state, text, qty), state };
+      if (qty >= 1 && qty <= 50) return { reply: await handleMakeIt(ctx, await parseRequest(db, user, text), state, text, qty), state };
     }
 
     // ---- Usual / repeat ----
@@ -699,9 +699,9 @@ export async function runPlanner(ctx) {
     }
 
     // ---- Search and order ----
-    const parsed = parseRequest(db, user, text);
+    const parsed = await parseRequest(db, user, text);
     if (parsed.restaurantNotFound && !parsed.vague) {
-      const options = db.prepare('SELECT name,cuisine FROM restaurants WHERE city=? AND is_open=1 ORDER BY rating DESC LIMIT 3').all(user.city);
+      const options = await db.all('SELECT name,cuisine FROM restaurants WHERE city=? AND is_open=1 ORDER BY rating DESC LIMIT 3', [user.city]);
       return { reply: `I couldn't find a restaurant called "${parsed.restaurantNotFound}" in ${user.city}. Open options include ${options.map((o) => `**${o.name}** (${o.cuisine})`).join(', ')}. Which one would you like, or should I search by cuisine?`, state };
     }
     if (parsed.vague) {

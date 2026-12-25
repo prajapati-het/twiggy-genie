@@ -26,7 +26,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function ensureServer() {
   if (process.env.EVAL_BASE_URL) return { base: process.env.EVAL_BASE_URL.replace(/\/$/, ''), close: async () => {} };
   const cfg = loadConfig({ port: 0, databasePath: ':memory:', agent: { mode: 'planner' } });
-  const { server, db } = startServer({ cfg, dbPath: ':memory:' });
+  const { server, db } = await startServer({ cfg, dbPath: ':memory:' });
   if (!server.listening) await once(server, 'listening');
   const port = server.address().port;
   return { base: `http://127.0.0.1:${port}`, close: async () => { server.close(); try { db.close(); } catch { /* ignore */ } } };

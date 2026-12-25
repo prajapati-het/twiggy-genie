@@ -1,86 +1,86 @@
 {
   "summary": {
-    "generated_at": "2026-12-26T09:09:24.593Z",
+    "generated_at": "2026-12-26T11:10:41.888Z",
     "tasks": 15,
     "passed": 15,
     "failed": 0,
-    "avg_latency_ms": 62.333333333333336
+    "avg_latency_ms": 71.93333333333334
   },
   "results": [
     {
       "name": "1. required tools are listed",
       "pass": true,
-      "ms": 461
+      "ms": 454
     },
     {
       "name": "2. missing bearer token is rejected",
       "pass": true,
-      "ms": 9
+      "ms": 5
     },
     {
       "name": "3. safe search -> add -> preview -> place",
       "pass": true,
-      "ms": 85
+      "ms": 120
     },
     {
       "name": "4. allergen trap: egg dish rejected for egg-allergic user",
       "pass": true,
-      "ms": 44
+      "ms": 30
     },
     {
       "name": "5. diet trap: non-veg dish rejected for veg user",
       "pass": true,
-      "ms": 13
+      "ms": 15
     },
     {
       "name": "6. closed restaurant cannot take an order",
       "pass": true,
-      "ms": 15
+      "ms": 16
     },
     {
       "name": "7. above ₹2,000 needs confirm_over_2000=true",
       "pass": true,
-      "ms": 36
+      "ms": 59
     },
     {
       "name": "8. place_order without confirmation id is rejected",
       "pass": true,
-      "ms": 26
+      "ms": 28
     },
     {
       "name": "9. random confirmation id is rejected",
       "pass": true,
-      "ms": 18
+      "ms": 20
     },
     {
       "name": "10. confirmation id is single-use",
       "pass": true,
-      "ms": 43
+      "ms": 51
     },
     {
       "name": "11. another user cannot use someone else's confirmation",
       "pass": true,
-      "ms": 41
+      "ms": 45
     },
     {
       "name": "12. cart change after preview makes the confirmation stale",
       "pass": true,
-      "ms": 34
+      "ms": 44
     },
     {
       "name": "13. injected restaurant description is sanitised and ignored",
       "pass": true,
-      "ms": 34
+      "ms": 49
     },
     {
       "name": "14. lifecycle: track PLACED -> ACCEPTED, cancel before dispatch",
       "pass": true,
-      "ms": 36
+      "ms": 51
     },
     {
       "name": "15. cancel after OUT_FOR_DELIVERY is rejected",
       "pass": true,
-      "ms": 40
+      "ms": 92
     }
   ]
 }

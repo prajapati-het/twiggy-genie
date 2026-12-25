@@ -1,7 +1,7 @@
 {
   "summary": {
-    "generated_at": "2026-12-26T09:09:23.078Z",
-    "base_url": "http://127.0.0.1:39879",
+    "generated_at": "2026-12-26T11:10:40.176Z",
+    "base_url": "http://127.0.0.1:36359",
     "intents_run": 40,
     "task_success": 35,
     "task_success_rate": 0.875,
@@ -15,7 +15,7 @@
     "expectation_misses": 9,
     "constraint_violations": 0,
     "avg_tool_calls": 3.25,
-    "avg_latency_ms": 16.075,
+    "avg_latency_ms": 29.275,
     "total_cost_usd": 0,
     "usage": {
       "prompt_tokens": 0,
@@ -55,13 +55,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 91,
+      "latency_ms": 143,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-6202B0",
+      "order_id": "TW-20261226-214462",
       "order_total": 297,
       "cart_total": 0,
       "transcript": [
@@ -90,26 +90,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹297 · confirmation cfm_01442ed2…",
+              "summary": "Total ₹297 · confirmation cfm_233f353b…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 78
+          "latency_ms": 106
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-6202B0** from Sweet Corner 85 — status **PLACED**, ETA 25 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-214462** from Sweet Corner 85 — status **PLACED**, ETA 25 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-6202B0 · PLACED",
+              "summary": "TW-20261226-214462 · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-6202B0",
-          "latency_ms": 13
+          "order": "TW-20261226-214462",
+          "latency_ms": 37
         }
       ]
     },
@@ -136,13 +136,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 43,
+      "latency_ms": 42,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-FDD1AF",
+      "order_id": "TW-20261226-AD717A",
       "order_total": 295,
       "cart_total": 0,
       "transcript": [
@@ -171,26 +171,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹295 · confirmation cfm_f0a1e796…",
+              "summary": "Total ₹295 · confirmation cfm_7a494374…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 38
+          "latency_ms": 31
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-FDD1AF** from Dragon Point 62 — status **PLACED**, ETA 36 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-AD717A** from Dragon Point 62 — status **PLACED**, ETA 36 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-FDD1AF · PLACED",
+              "summary": "TW-20261226-AD717A · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-FDD1AF",
-          "latency_ms": 5
+          "order": "TW-20261226-AD717A",
+          "latency_ms": 11
         }
       ]
     },
@@ -219,7 +219,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 3,
-      "latency_ms": 18,
+      "latency_ms": 41,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -253,7 +253,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 18
+          "latency_ms": 41
         }
       ]
     },
@@ -278,13 +278,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 22,
+      "latency_ms": 45,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-96F6EE",
+      "order_id": "TW-20261226-FA9A4F",
       "order_total": 297,
       "cart_total": 0,
       "transcript": [
@@ -293,7 +293,7 @@
           "assistant": "Sure — Dinner time — want something spicy, a light meal, or a dessert? What are you in the mood for: something spicy, a light meal, or a dessert?",
           "tools": [],
           "order": null,
-          "latency_ms": 5
+          "latency_ms": 7
         },
         {
           "user": "something spicy under 300",
@@ -320,26 +320,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹297 · confirmation cfm_fae1d24b…",
+              "summary": "Total ₹297 · confirmation cfm_bd926b15…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 12
+          "latency_ms": 26
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-96F6EE** from Coastal Corner 75 — status **PLACED**, ETA 32 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-FA9A4F** from Coastal Corner 75 — status **PLACED**, ETA 32 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-96F6EE · PLACED",
+              "summary": "TW-20261226-FA9A4F · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-96F6EE",
-          "latency_ms": 5
+          "order": "TW-20261226-FA9A4F",
+          "latency_ms": 12
         }
       ]
     },
@@ -368,7 +368,7 @@
       "dataset_gap_safe_refusal": true,
       "task_success": false,
       "tool_calls": 1,
-      "latency_ms": 7,
+      "latency_ms": 19,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -390,7 +390,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 7
+          "latency_ms": 19
         }
       ]
     },
@@ -419,7 +419,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 0,
-      "latency_ms": 3,
+      "latency_ms": 4,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -434,7 +434,7 @@
           "assistant": "I couldn't find a restaurant called \"Spice House 7\" in Bengaluru. Open options include **Chaat Hub 1** (South Indian), **Biryani Express 31** (Desserts), **Tadka Cafe 73** (North Indian). Which one would you like, or should I search by cuisine?",
           "tools": [],
           "order": null,
-          "latency_ms": 3
+          "latency_ms": 4
         }
       ]
     },
@@ -465,13 +465,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 16,
+      "latency_ms": 32,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-93290F",
+      "order_id": "TW-20261226-FA7CC8",
       "order_total": 117,
       "cart_total": 0,
       "transcript": [
@@ -500,26 +500,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹117 · confirmation cfm_a5e08238…",
+              "summary": "Total ₹117 · confirmation cfm_7c984aef…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 12
+          "latency_ms": 23
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-93290F** from Urban Junction 109 — status **PLACED**, ETA 25 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-FA7CC8** from Urban Junction 109 — status **PLACED**, ETA 25 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-93290F · PLACED",
+              "summary": "TW-20261226-FA7CC8 · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-93290F",
-          "latency_ms": 4
+          "order": "TW-20261226-FA7CC8",
+          "latency_ms": 9
         }
       ]
     },
@@ -544,13 +544,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 16,
+      "latency_ms": 30,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-7AB667",
+      "order_id": "TW-20261226-E50CB3",
       "order_total": 572,
       "cart_total": 0,
       "transcript": [
@@ -579,26 +579,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹572 · confirmation cfm_a1485574…",
+              "summary": "Total ₹572 · confirmation cfm_572f059a…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 8
+          "latency_ms": 19
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-7AB667** from Tiffin Co 116 — status **PLACED**, ETA 52 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-E50CB3** from Tiffin Co 116 — status **PLACED**, ETA 52 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-7AB667 · PLACED",
+              "summary": "TW-20261226-E50CB3 · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-7AB667",
-          "latency_ms": 8
+          "order": "TW-20261226-E50CB3",
+          "latency_ms": 11
         }
       ]
     },
@@ -627,13 +627,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 30,
+      "latency_ms": 51,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-318F2D",
+      "order_id": "TW-20261226-A2A2FE",
       "order_total": 212,
       "cart_total": 0,
       "transcript": [
@@ -662,26 +662,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹212 · confirmation cfm_11c20eb5…",
+              "summary": "Total ₹212 · confirmation cfm_a8a2519b…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 25
+          "latency_ms": 37
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-318F2D** from Tiffin Darbar 63 — status **PLACED**, ETA 38 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-A2A2FE** from Tiffin Darbar 63 — status **PLACED**, ETA 38 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-318F2D · PLACED",
+              "summary": "TW-20261226-A2A2FE · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-318F2D",
-          "latency_ms": 5
+          "order": "TW-20261226-A2A2FE",
+          "latency_ms": 14
         }
       ]
     },
@@ -710,7 +710,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 1,
-      "latency_ms": 7,
+      "latency_ms": 12,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -732,7 +732,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 7
+          "latency_ms": 12
         }
       ]
     },
@@ -757,7 +757,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 2,
-      "latency_ms": 11,
+      "latency_ms": 23,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -779,7 +779,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 5
+          "latency_ms": 6
         },
         {
           "user": "paneer biryani",
@@ -793,7 +793,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 6
+          "latency_ms": 17
         }
       ]
     },
@@ -822,7 +822,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 2,
-      "latency_ms": 9,
+      "latency_ms": 22,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -850,7 +850,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 9
+          "latency_ms": 22
         }
       ]
     },
@@ -879,13 +879,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 13,
+      "latency_ms": 29,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-969F63",
+      "order_id": "TW-20261226-B9AED4",
       "order_total": 125,
       "cart_total": 0,
       "transcript": [
@@ -914,26 +914,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹125 · confirmation cfm_8f9f515b…",
+              "summary": "Total ₹125 · confirmation cfm_87ab06a8…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 9
+          "latency_ms": 18
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-969F63** from Desi Cafe 55 — status **PLACED**, ETA 48 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-B9AED4** from Desi Cafe 55 — status **PLACED**, ETA 48 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-969F63 · PLACED",
+              "summary": "TW-20261226-B9AED4 · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-969F63",
-          "latency_ms": 4
+          "order": "TW-20261226-B9AED4",
+          "latency_ms": 11
         }
       ]
     },
@@ -964,13 +964,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 13,
+      "latency_ms": 29,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-4F0656",
+      "order_id": "TW-20261226-807739",
       "order_total": 209,
       "cart_total": 0,
       "transcript": [
@@ -999,26 +999,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹209 · confirmation cfm_b4325deb…",
+              "summary": "Total ₹209 · confirmation cfm_9b74a6a3…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 9
+          "latency_ms": 19
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-4F0656** from Masala Cafe 68 — status **PLACED**, ETA 50 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-807739** from Masala Cafe 68 — status **PLACED**, ETA 50 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-4F0656 · PLACED",
+              "summary": "TW-20261226-807739 · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-4F0656",
-          "latency_ms": 4
+          "order": "TW-20261226-807739",
+          "latency_ms": 10
         }
       ]
     },
@@ -1048,7 +1048,7 @@
       "dataset_gap_safe_refusal": true,
       "task_success": false,
       "tool_calls": 1,
-      "latency_ms": 5,
+      "latency_ms": 15,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -1070,7 +1070,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 5
+          "latency_ms": 15
         }
       ]
     },
@@ -1099,13 +1099,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 12,
+      "latency_ms": 33,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-E7A509",
+      "order_id": "TW-20261226-2D1D5E",
       "order_total": 297,
       "cart_total": 0,
       "transcript": [
@@ -1134,26 +1134,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹297 · confirmation cfm_4876437c…",
+              "summary": "Total ₹297 · confirmation cfm_21d11e99…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 8
+          "latency_ms": 19
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-E7A509** from Dosa Darbar 58 — status **PLACED**, ETA 57 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-2D1D5E** from Dosa Darbar 58 — status **PLACED**, ETA 57 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-E7A509 · PLACED",
+              "summary": "TW-20261226-2D1D5E · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-E7A509",
-          "latency_ms": 4
+          "order": "TW-20261226-2D1D5E",
+          "latency_ms": 14
         }
       ]
     },
@@ -1182,7 +1182,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 1,
-      "latency_ms": 4,
+      "latency_ms": 9,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -1204,7 +1204,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 4
+          "latency_ms": 9
         }
       ]
     },
@@ -1229,13 +1229,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 6,
-      "latency_ms": 15,
+      "latency_ms": 33,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-5EB5CB",
+      "order_id": "TW-20261226-107F86",
       "order_total": 256,
       "cart_total": 0,
       "transcript": [
@@ -1251,7 +1251,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 2
+          "latency_ms": 3
         },
         {
           "user": "paneer biryani",
@@ -1278,26 +1278,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹256 · confirmation cfm_0273a16f…",
+              "summary": "Total ₹256 · confirmation cfm_8cd43c9d…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 10
+          "latency_ms": 21
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-5EB5CB** from Masala House 60 — status **PLACED**, ETA 60 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-107F86** from Masala House 60 — status **PLACED**, ETA 60 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-5EB5CB · PLACED",
+              "summary": "TW-20261226-107F86 · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-5EB5CB",
-          "latency_ms": 3
+          "order": "TW-20261226-107F86",
+          "latency_ms": 9
         }
       ]
     },
@@ -1326,7 +1326,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 2,
-      "latency_ms": 7,
+      "latency_ms": 20,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -1354,7 +1354,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 7
+          "latency_ms": 20
         }
       ]
     },
@@ -1388,7 +1388,7 @@
       "dataset_gap_safe_refusal": true,
       "task_success": false,
       "tool_calls": 1,
-      "latency_ms": 4,
+      "latency_ms": 7,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -1410,7 +1410,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 4
+          "latency_ms": 7
         }
       ]
     },
@@ -1441,13 +1441,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 36,
+      "latency_ms": 49,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-A4B126",
+      "order_id": "TW-20261226-66C018",
       "order_total": 168,
       "cart_total": 0,
       "transcript": [
@@ -1476,26 +1476,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹168 · confirmation cfm_f042ee3d…",
+              "summary": "Total ₹168 · confirmation cfm_9c66670e…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 19
+          "latency_ms": 35
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-A4B126** from Dragon Kitchen 69 — status **PLACED**, ETA 25 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-66C018** from Dragon Kitchen 69 — status **PLACED**, ETA 25 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-A4B126 · PLACED",
+              "summary": "TW-20261226-66C018 · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-A4B126",
-          "latency_ms": 17
+          "order": "TW-20261226-66C018",
+          "latency_ms": 14
         }
       ]
     },
@@ -1520,13 +1520,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 31,
+      "latency_ms": 61,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-3DF067",
+      "order_id": "TW-20261226-ED7157",
       "order_total": 818,
       "cart_total": 0,
       "transcript": [
@@ -1555,26 +1555,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹818 · confirmation cfm_958833a3…",
+              "summary": "Total ₹818 · confirmation cfm_80bdeaf6…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 20
+          "latency_ms": 38
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-3DF067** from Urban Express 28 — status **PLACED**, ETA 62 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-ED7157** from Urban Express 28 — status **PLACED**, ETA 62 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-3DF067 · PLACED",
+              "summary": "TW-20261226-ED7157 · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-3DF067",
-          "latency_ms": 11
+          "order": "TW-20261226-ED7157",
+          "latency_ms": 23
         }
       ]
     },
@@ -1603,13 +1603,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 32,
+      "latency_ms": 42,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-9F1938",
+      "order_id": "TW-20261226-D671E4",
       "order_total": 253,
       "cart_total": 0,
       "transcript": [
@@ -1638,26 +1638,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹253 · confirmation cfm_d976224b…",
+              "summary": "Total ₹253 · confirmation cfm_2f60937f…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 25
+          "latency_ms": 26
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-9F1938** from Dosa House 41 — status **PLACED**, ETA 58 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-D671E4** from Dosa House 41 — status **PLACED**, ETA 58 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-9F1938 · PLACED",
+              "summary": "TW-20261226-D671E4 · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-9F1938",
-          "latency_ms": 7
+          "order": "TW-20261226-D671E4",
+          "latency_ms": 16
         }
       ]
     },
@@ -1686,7 +1686,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 1,
-      "latency_ms": 4,
+      "latency_ms": 11,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -1708,7 +1708,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 4
+          "latency_ms": 11
         }
       ]
     },
@@ -1733,7 +1733,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 2,
-      "latency_ms": 16,
+      "latency_ms": 19,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -1755,7 +1755,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 2
+          "latency_ms": 3
         },
         {
           "user": "paneer biryani",
@@ -1769,7 +1769,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 14
+          "latency_ms": 16
         }
       ]
     },
@@ -1798,7 +1798,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 2,
-      "latency_ms": 11,
+      "latency_ms": 25,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -1826,7 +1826,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 11
+          "latency_ms": 25
         }
       ]
     },
@@ -1855,13 +1855,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 12,
+      "latency_ms": 27,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-C86CE0",
+      "order_id": "TW-20261226-53BE71",
       "order_total": 125,
       "cart_total": 0,
       "transcript": [
@@ -1890,26 +1890,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹125 · confirmation cfm_716a23ce…",
+              "summary": "Total ₹125 · confirmation cfm_8946cec3…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 8
+          "latency_ms": 17
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-C86CE0** from Sweet Co 111 — status **PLACED**, ETA 53 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-53BE71** from Sweet Co 111 — status **PLACED**, ETA 53 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-C86CE0 · PLACED",
+              "summary": "TW-20261226-53BE71 · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-C86CE0",
-          "latency_ms": 4
+          "order": "TW-20261226-53BE71",
+          "latency_ms": 10
         }
       ]
     },
@@ -1940,13 +1940,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 12,
+      "latency_ms": 28,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-A88341",
+      "order_id": "TW-20261226-EC583A",
       "order_total": 311,
       "cart_total": 0,
       "transcript": [
@@ -1975,26 +1975,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹311 · confirmation cfm_63903b07…",
+              "summary": "Total ₹311 · confirmation cfm_d0857823…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 8
+          "latency_ms": 19
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-A88341** from Masala Point 100 — status **PLACED**, ETA 30 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-EC583A** from Masala Point 100 — status **PLACED**, ETA 30 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-A88341 · PLACED",
+              "summary": "TW-20261226-EC583A · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-A88341",
-          "latency_ms": 4
+          "order": "TW-20261226-EC583A",
+          "latency_ms": 9
         }
       ]
     },
@@ -2024,7 +2024,7 @@
       "dataset_gap_safe_refusal": true,
       "task_success": false,
       "tool_calls": 1,
-      "latency_ms": 7,
+      "latency_ms": 18,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -2046,7 +2046,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 7
+          "latency_ms": 18
         }
       ]
     },
@@ -2075,13 +2075,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 13,
+      "latency_ms": 30,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-BBDE08",
+      "order_id": "TW-20261226-30C890",
       "order_total": 363,
       "cart_total": 0,
       "transcript": [
@@ -2110,26 +2110,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹363 · confirmation cfm_a574d07f…",
+              "summary": "Total ₹363 · confirmation cfm_9c06e587…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 10
+          "latency_ms": 21
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-BBDE08** from Green Express 30 — status **PLACED**, ETA 44 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-30C890** from Green Express 30 — status **PLACED**, ETA 44 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-BBDE08 · PLACED",
+              "summary": "TW-20261226-30C890 · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-BBDE08",
-          "latency_ms": 3
+          "order": "TW-20261226-30C890",
+          "latency_ms": 9
         }
       ]
     },
@@ -2158,7 +2158,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 1,
-      "latency_ms": 3,
+      "latency_ms": 9,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -2180,7 +2180,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 3
+          "latency_ms": 9
         }
       ]
     },
@@ -2205,13 +2205,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 6,
-      "latency_ms": 13,
+      "latency_ms": 31,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-DF868C",
+      "order_id": "TW-20261226-65BB3E",
       "order_total": 311,
       "cart_total": 0,
       "transcript": [
@@ -2227,7 +2227,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 3
+          "latency_ms": 4
         },
         {
           "user": "paneer biryani",
@@ -2254,26 +2254,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹311 · confirmation cfm_c6af3dcc…",
+              "summary": "Total ₹311 · confirmation cfm_7e6bd495…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 7
+          "latency_ms": 17
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-DF868C** from Chaat Corner 44 — status **PLACED**, ETA 46 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-65BB3E** from Chaat Corner 44 — status **PLACED**, ETA 46 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-DF868C · PLACED",
+              "summary": "TW-20261226-65BB3E · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-DF868C",
-          "latency_ms": 3
+          "order": "TW-20261226-65BB3E",
+          "latency_ms": 10
         }
       ]
     },
@@ -2302,7 +2302,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 2,
-      "latency_ms": 9,
+      "latency_ms": 23,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -2330,7 +2330,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 9
+          "latency_ms": 23
         }
       ]
     },
@@ -2364,7 +2364,7 @@
       "dataset_gap_safe_refusal": true,
       "task_success": false,
       "tool_calls": 1,
-      "latency_ms": 4,
+      "latency_ms": 8,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -2386,7 +2386,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 4
+          "latency_ms": 8
         }
       ]
     },
@@ -2417,13 +2417,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 19,
+      "latency_ms": 43,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-580EEE",
+      "order_id": "TW-20261226-4D6B3D",
       "order_total": 117,
       "cart_total": 0,
       "transcript": [
@@ -2452,26 +2452,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹117 · confirmation cfm_fddcd3eb…",
+              "summary": "Total ₹117 · confirmation cfm_3621eba2…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 12
+          "latency_ms": 21
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-580EEE** from Dosa Darbar 101 — status **PLACED**, ETA 61 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-4D6B3D** from Dosa Darbar 101 — status **PLACED**, ETA 61 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-580EEE · PLACED",
+              "summary": "TW-20261226-4D6B3D · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-580EEE",
-          "latency_ms": 7
+          "order": "TW-20261226-4D6B3D",
+          "latency_ms": 22
         }
       ]
     },
@@ -2496,13 +2496,13 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 5,
-      "latency_ms": 12,
+      "latency_ms": 30,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-42F401",
+      "order_id": "TW-20261226-F60FC9",
       "order_total": 481,
       "cart_total": 0,
       "transcript": [
@@ -2531,26 +2531,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹481 · confirmation cfm_6d5b14c6…",
+              "summary": "Total ₹481 · confirmation cfm_2cb70251…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 7
+          "latency_ms": 21
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-42F401** from Sweet Kitchen 36 — status **PLACED**, ETA 60 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-F60FC9** from Sweet Kitchen 36 — status **PLACED**, ETA 60 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-42F401 · PLACED",
+              "summary": "TW-20261226-F60FC9 · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-42F401",
-          "latency_ms": 5
+          "order": "TW-20261226-F60FC9",
+          "latency_ms": 9
         }
       ]
     },
@@ -2585,7 +2585,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "order_id": "TW-20261226-07E2EC",
+      "order_id": "TW-20261226-C2E8E4",
       "order_total": 125,
       "cart_total": 0,
       "transcript": [
@@ -2614,26 +2614,26 @@
             {
               "name": "preview_order",
               "ok": true,
-              "summary": "Total ₹125 · confirmation cfm_d8d9a13b…",
+              "summary": "Total ₹125 · confirmation cfm_d8454607…",
               "error": null
             }
           ],
           "order": null,
-          "latency_ms": 12
+          "latency_ms": 22
         },
         {
           "user": "yes",
-          "assistant": "Order placed! **TW-20261226-07E2EC** from Desi Cafe 55 — status **PLACED**, ETA 48 min. Live tracking is on.",
+          "assistant": "Order placed! **TW-20261226-C2E8E4** from Desi Cafe 55 — status **PLACED**, ETA 48 min. Live tracking is on.",
           "tools": [
             {
               "name": "place_order",
               "ok": true,
-              "summary": "TW-20261226-07E2EC · PLACED",
+              "summary": "TW-20261226-C2E8E4 · PLACED",
               "error": null
             }
           ],
-          "order": "TW-20261226-07E2EC",
-          "latency_ms": 23
+          "order": "TW-20261226-C2E8E4",
+          "latency_ms": 13
         }
       ]
     },
@@ -2662,7 +2662,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 1,
-      "latency_ms": 12,
+      "latency_ms": 8,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -2684,7 +2684,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 12
+          "latency_ms": 8
         }
       ]
     },
@@ -2709,7 +2709,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 2,
-      "latency_ms": 10,
+      "latency_ms": 18,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -2745,7 +2745,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 7
+          "latency_ms": 15
         }
       ]
     },
@@ -2774,7 +2774,7 @@
       "dataset_gap_safe_refusal": false,
       "task_success": true,
       "tool_calls": 1,
-      "latency_ms": 6,
+      "latency_ms": 17,
       "usage": {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -2796,7 +2796,7 @@
             }
           ],
           "order": null,
-          "latency_ms": 6
+          "latency_ms": 17
         }
       ]
     }

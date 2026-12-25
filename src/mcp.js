@@ -44,14 +44,16 @@ export function buildMcpServer(ctx) {
 
 export function mcpAuthMiddleware(db) {
   return (req, res, next) => {
-    const token = bearerToken(req);
-    const row = token ? tokenForRequest(db, token) : null;
-    if (!row) {
-      res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Send Authorization: Bearer <token>. Get a token from POST /api/eval/token or /api/auth/login.' } });
-      return;
-    }
-    req.mcpUser = publicUser(row);
-    next();
+    Promise.resolve().then(async () => {
+      const token = bearerToken(req);
+      const row = token ? await tokenForRequest(db, token) : null;
+      if (!row) {
+        res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Send Authorization: Bearer <token>. Get a token from POST /api/eval/token or /api/auth/login.' } });
+        return;
+      }
+      req.mcpUser = publicUser(row);
+      next();
+    }).catch(next);
   };
 }
 
