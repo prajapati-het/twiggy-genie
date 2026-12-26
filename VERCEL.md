@@ -41,7 +41,7 @@ npx vercel --prod
 The repository already contains:
 
 - `api/index.js` — Vercel Function entry exporting the Express app
-- `vercel.json` — rewrites `/api/*` and `/mcp` to that function, includes `data/**`, sets `maxDuration` to 300 seconds
+- `vercel.json` — sets `framework: null` (so Vercel does not auto-detect `src/app.js` as an Express entry), rewrites `/api/*` and `/mcp` to `api/index.js`, includes `data/**`, and sets `maxDuration` to 300 seconds
 - `public/` — static Genie web app
 - `src/db.js` — libSQL client: local `file:` URL on a PC, `libsql://` URL on Vercel
 
