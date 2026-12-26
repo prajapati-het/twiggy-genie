@@ -1,4 +1,3 @@
-import { createClient } from '@libsql/client';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './config.js';
@@ -199,7 +198,16 @@ export async function openDb(databasePath = path.join(ROOT, 'data', 'twiggy.db')
     const filePath = url.slice('file:'.length);
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
   }
-  const client = createClient({ url, ...(authToken ? { authToken } : {}) });
+  let client;
+  if (url.startsWith('file:')) {
+    // Local PC: Node client with the native SQLite binding.
+    const { createClient } = await import('@libsql/client');
+    client = createClient({ url });
+  } else {
+    // Vercel/Turso: web client over HTTP; avoids loading the native SQLite binding in a Function.
+    const { createClient } = await import('@libsql/client/web');
+    client = createClient({ url, ...(authToken ? { authToken } : {}) });
+  }
   const db = new Db(client);
   await db.exec(SCHEMA);
   if (seed) await seedDatabase(db, dataDir);
